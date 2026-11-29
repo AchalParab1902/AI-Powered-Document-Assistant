@@ -1,9 +1,25 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { FileText, Bot, User, LogIn } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Bot, User, LogIn, LogOut } from 'lucide-react';
+import useAuth from '../context/useAuth';
+
+// "Alice Smith" -> "AS"
+const initials = (name = '') =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
 
 export default function Navbar() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, isAuthenticated, logout } = useAuth();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
@@ -21,8 +37,8 @@ export default function Navbar() {
           </div>
         </Link>
 
-        {/* Center Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1">
+        {/* Center Navigation Links (only useful once logged in) */}
+        {isAuthenticated && <nav className="hidden md:flex items-center gap-1">
           <Link
             to="/dashboard"
             className={`px-3.5 py-2 rounded-lg text-sm font-medium transition ${
@@ -43,25 +59,44 @@ export default function Navbar() {
           >
             Chat Preview
           </Link>
-        </nav>
+        </nav>}
 
-        {/* Right Auth Links */}
-        <div className="flex items-center gap-3">
-          <Link
-            to="/login"
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition"
-          >
-            <LogIn className="w-4 h-4" />
-            <span>Sign In</span>
-          </Link>
-          <Link
-            to="/register"
-            className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition"
-          >
-            <User className="w-4 h-4" />
-            <span>Get Started</span>
-          </Link>
-        </div>
+        {/* Right: user menu when logged in, auth links otherwise */}
+        {isAuthenticated ? (
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-2 text-sm text-slate-700" title={user.email}>
+              <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold text-xs">
+                {initials(user.name)}
+              </div>
+              <span className="font-medium max-w-[10rem] truncate">{user.name}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3">
+            <Link
+              to="/login"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Sign In</span>
+            </Link>
+            <Link
+              to="/register"
+              className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition"
+            >
+              <User className="w-4 h-4" />
+              <span>Get Started</span>
+            </Link>
+          </div>
+        )}
       </div>
     </header>
   );
