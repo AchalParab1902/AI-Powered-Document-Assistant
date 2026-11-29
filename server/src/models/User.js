@@ -26,8 +26,11 @@ const userSchema = new mongoose.Schema(
   {
     timestamps: true,
     toJSON: {
-      // Strip internal fields whenever a user is sent as JSON.
+      // Shape sent to clients: { id, name, email, createdAt, updatedAt }.
+      // Internal fields are stripped whenever a user is sent as JSON.
       transform: (doc, ret) => {
+        ret.id = String(ret._id);
+        delete ret._id;
         delete ret.passwordHash;
         delete ret.__v;
         return ret;
