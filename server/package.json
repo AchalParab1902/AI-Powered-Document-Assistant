@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "db:check": "node scripts/dbCheck.js"
+    "db:check": "node scripts/dbCheck.js",
+    "auth:check": "node scripts/authCheck.js"
   },
   "engines": {
     "node": ">=20"
