@@ -2,7 +2,7 @@
 ## Project: AI-Powered Document Assistant (Chat with PDF)
 **Version:** 1.0  
 **Author / Role:** Senior Software Architect  
-**Status:** Pending User Approval  
+**Status:** Approved (all Section 8 recommendations accepted)  
 **Date:** November 2026  
 
 ---
@@ -413,4 +413,4 @@ Before moving to Phase 2 (Project Setup & Coding), please review the following t
 
 ---
 
-*End of Technical Design Document. Awaiting user review and approval before beginning Phase 2.*
+*End of Technical Design Document. Approved: MongoDB Atlas M0, asynchronous ingestion with status polling, single-document chat sessions, and standard JSON responses for v1.0.*
