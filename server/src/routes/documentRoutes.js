@@ -4,6 +4,7 @@ import { uploadPdf } from '../middlewares/uploadMiddleware.js';
 import {
   deleteDocument,
   getDocument,
+  getDocumentStats,
   getDocumentStatus,
   listDocuments,
   uploadDocument,
@@ -16,6 +17,8 @@ router.use(protect);
 
 router.post('/upload', uploadPdf, uploadDocument);
 router.get('/', listDocuments);
+// Must stay above "/:id", or "stats" would be read as a document id.
+router.get('/stats', getDocumentStats);
 router.get('/:id', getDocument);
 router.get('/:id/status', getDocumentStatus);
 router.delete('/:id', deleteDocument);

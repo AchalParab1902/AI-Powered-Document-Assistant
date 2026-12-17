@@ -34,7 +34,7 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm start` | Start with plain Node (production) |
 | `npm run db:check` | Ping Atlas, build indexes, test model validation, and save then delete a temporary user |
 | `npm run auth:check` | Run 21 end-to-end auth checks on a random port (temporary user, always deleted) |
-| `npm run docs:check` | Run 34 end-to-end document checks: upload validation, ownership, pagination, delete (temporary users and files, always deleted) |
+| `npm run docs:check` | Run 36 end-to-end document checks: upload validation, ownership, pagination, stats, delete (temporary users and files, always deleted) |
 
 ## Authentication
 
@@ -62,6 +62,7 @@ All routes need a Bearer token and only ever see the logged-in user's own docume
 |---|---|---|---|
 | `POST` | `/api/documents/upload` | `multipart/form-data`, one PDF in field `file` | `201` `{ document }` with `status: "Processing"` |
 | `GET` | `/api/documents` | `?page=1&limit=20` (limit max 50), newest first | `200` `{ documents, pagination: { page, limit, total, totalPages } }` |
+| `GET` | `/api/documents/stats` | | `200` `{ total, totalSize, byStatus: { Processing, Ready, Failed } }` |
 | `GET` | `/api/documents/:id` | | `200` `{ document }` |
 | `GET` | `/api/documents/:id/status` | | `200` `{ id, status, errorMessage }` |
 | `DELETE` | `/api/documents/:id` | | `200`, removes the record, its chunks and embeddings, and the file |

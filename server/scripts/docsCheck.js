@@ -121,6 +121,18 @@ async function main() {
   r = await call('GET', '/documents?page=abc&limit=-5', aliceToken);
   check('List: bad page/limit values fall back to defaults', r.status === 200 && r.json?.data?.pagination?.page === 1);
 
+  r = await call('GET', '/documents/stats', aliceToken);
+  const stats = r.json?.data;
+  check(
+    'Stats: owner sees 2 Processing documents and their total size',
+    r.status === 200 && stats?.total === 2 && stats.byStatus?.Processing === 2 && stats.byStatus?.Ready === 0 &&
+      stats.totalSize === pdfBytes().length + pdfBytes('2').length,
+    JSON.stringify(stats),
+  );
+
+  r = await call('GET', '/documents/stats', bobToken);
+  check('Stats: another user sees zero', r.status === 200 && r.json?.data?.total === 0 && r.json.data.totalSize === 0);
+
   r = await call('GET', '/documents', bobToken);
   check('List: another user sees none of them', r.status === 200 && r.json?.data?.documents?.length === 0);
 
