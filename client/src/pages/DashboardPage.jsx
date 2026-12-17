@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileText, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { getApiError } from '../api/client';
 import { deleteDocument, getDocumentStats, listDocuments, notifyDocumentsChanged } from '../api/documents';
@@ -12,6 +12,7 @@ import Modal from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 
 const PAGE_SIZE = 10;
+const POLL_INTERVAL_MS = 2500;
 
 function greeting() {
   const hour = new Date().getHours();
@@ -34,24 +35,51 @@ export default function DashboardPage() {
   const [pendingDelete, setPendingDelete] = useState(null); // document awaiting confirmation
   const [deleting, setDeleting] = useState(false);
 
-  const loadDocuments = useCallback(async (pageToLoad) => {
-    setLoading(true);
-    try {
-      const result = await listDocuments({ page: pageToLoad, limit: PAGE_SIZE });
-      // Deleting the last item on a later page leaves it empty: step back one page.
-      if (result.documents.length === 0 && pageToLoad > 1) {
-        setPage(pageToLoad - 1);
-        return;
+  // Last status seen for each document, to notice when processing finishes.
+  const lastStatus = useRef(new Map());
+
+  const announceFinished = useCallback(
+    (docs) => {
+      let changed = false;
+      for (const doc of docs) {
+        const before = lastStatus.current.get(doc.id);
+        if (before === 'Processing' && doc.status === 'Ready') {
+          toast.success('Document ready', `${doc.originalName} is ready for questions.`);
+          changed = true;
+        } else if (before === 'Processing' && doc.status === 'Failed') {
+          toast.error(`${doc.originalName} could not be processed`, doc.errorMessage);
+          changed = true;
+        }
+        lastStatus.current.set(doc.id, doc.status);
       }
-      setDocuments(result.documents);
-      setPagination(result.pagination);
-      setError('');
-    } catch (err) {
-      setError(getApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      if (changed) notifyDocumentsChanged(); // refresh the sidebar
+    },
+    [toast],
+  );
+
+  // silent: refresh in place (used while polling) without the loading state.
+  const loadDocuments = useCallback(
+    async (pageToLoad, { silent = false } = {}) => {
+      if (!silent) setLoading(true);
+      try {
+        const result = await listDocuments({ page: pageToLoad, limit: PAGE_SIZE });
+        // Deleting the last item on a later page leaves it empty: step back one page.
+        if (result.documents.length === 0 && pageToLoad > 1) {
+          setPage(pageToLoad - 1);
+          return;
+        }
+        announceFinished(result.documents);
+        setDocuments(result.documents);
+        setPagination(result.pagination);
+        setError('');
+      } catch (err) {
+        if (!silent) setError(getApiError(err).message);
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [announceFinished],
+  );
 
   const loadStats = useCallback(() => {
     getDocumentStats()
@@ -67,10 +95,22 @@ export default function DashboardPage() {
     loadStats();
   }, [loadStats]);
 
+  // While anything is still processing, check again every few seconds.
+  const hasProcessing = (stats?.byStatus.Processing ?? 0) > 0 || documents.some((d) => d.status === 'Processing');
+  useEffect(() => {
+    if (!hasProcessing) return undefined;
+    const timer = setInterval(() => {
+      loadDocuments(page, { silent: true });
+      loadStats();
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [hasProcessing, page, loadDocuments, loadStats]);
+
   function handleUploaded(document) {
     notifyDocumentsChanged();
     loadStats();
-    toast.success('Upload complete', `${document.originalName} is being processed.`);
+    toast.success('Upload complete', `Reading the text of ${document.originalName}…`);
+    lastStatus.current.set(document.id, 'Processing');
     // The new document is the newest, so it appears at the top of page 1.
     if (page === 1) loadDocuments(1);
     else setPage(1);
