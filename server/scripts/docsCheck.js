@@ -9,6 +9,8 @@ import { connectDB, disconnectDB } from '../src/config/db.js';
 import { Document, DocumentChunk, EMBEDDING_DIMENSIONS, User } from '../src/models/index.js';
 import { signToken } from '../src/services/authService.js';
 import { getStoredFilePath } from '../src/services/documentService.js';
+import { resumePendingDocuments, waitForIdle } from '../src/services/documentProcessor.js';
+import { makeBrokenPdf, makeTestPdf } from './lib/makeTestPdf.js';
 
 let failures = 0;
 function check(label, passed, detail = '') {
@@ -21,8 +23,8 @@ const emails = [`docs-check-a-${stamp}@example.com`, `docs-check-b-${stamp}@exam
 let server;
 let base;
 
-// The smallest file that passes the "%PDF-" signature check.
-const pdfBytes = (extra = '') => Buffer.from(`%PDF-1.4\n% docs:check ${extra}\n%%EOF\n`);
+// A real one-page PDF with enough text to be processed successfully.
+const pdfBytes = (extra = '') => makeTestPdf([[`docs:check sample document ${extra}`, 'It has enough text to be extracted.']]);
 const listUploads = () => new Set(fs.readdirSync(env.uploadDir));
 
 async function upload(token, { bytes = pdfBytes(), name = 'test.pdf', type = 'application/pdf', field = 'file' } = {}) {
@@ -121,11 +123,14 @@ async function main() {
   r = await call('GET', '/documents?page=abc&limit=-5', aliceToken);
   check('List: bad page/limit values fall back to defaults', r.status === 200 && r.json?.data?.pagination?.page === 1);
 
+  // Both uploads are processed in the background; wait for them.
+  await waitForIdle();
+
   r = await call('GET', '/documents/stats', aliceToken);
   const stats = r.json?.data;
   check(
-    'Stats: owner sees 2 Processing documents and their total size',
-    r.status === 200 && stats?.total === 2 && stats.byStatus?.Processing === 2 && stats.byStatus?.Ready === 0 &&
+    'Stats: owner sees 2 Ready documents and their total size',
+    r.status === 200 && stats?.total === 2 && stats.byStatus?.Ready === 2 && stats.byStatus?.Processing === 0 &&
       stats.totalSize === pdfBytes().length + pdfBytes('2').length,
     JSON.stringify(stats),
   );
@@ -144,7 +149,7 @@ async function main() {
   check('Get: owner can open the document', r.status === 200 && r.json?.data?.document?.id === doc.id);
 
   r = await call('GET', `/documents/${doc.id}/status`, aliceToken);
-  check('Status: returns Processing', r.status === 200 && r.json?.data?.status === 'Processing');
+  check('Status: returns Ready once processed', r.status === 200 && r.json?.data?.status === 'Ready' && r.json.data.errorMessage === null);
 
   r = await call('GET', `/documents/${doc.id}`, bobToken);
   check("Get: another user's document returns 404", r.status === 404);
@@ -177,6 +182,50 @@ async function main() {
 
   r = await call('DELETE', `/documents/${doc.id}`, aliceToken);
   check('Delete: deleting again returns 404', r.status === 404);
+
+  // Text extraction (background processing)
+  const processed = async (bytes, name) => {
+    const res = await upload(aliceToken, { bytes, name });
+    await waitForIdle();
+    return Document.findById(res.json?.data?.document?.id).lean();
+  };
+
+  let d = await processed(makeTestPdf([['Page one of three', 'with two lines'], [], ['Page three text']]), 'three-pages.pdf');
+  check(
+    'Extract: text PDF becomes Ready with its page count',
+    d?.status === 'Ready' && d.pageCount === 3 && d.errorMessage === null,
+    `${d?.status} / ${d?.pageCount}`,
+  );
+
+  d = await processed(makeTestPdf([[], []]), 'scanned.pdf');
+  check('Extract: PDF without text becomes Failed with a clear reason', d?.status === 'Failed' && /no readable text/i.test(d.errorMessage), d?.errorMessage);
+
+  d = await processed(makeBrokenPdf(), 'broken.pdf');
+  check('Extract: damaged PDF becomes Failed with a clear reason', d?.status === 'Failed' && /could not be read/i.test(d.errorMessage), d?.errorMessage);
+
+  r = await call('GET', `/documents/${d?._id}/status`, aliceToken);
+  check('Status: Failed status and reason returned by the API', r.json?.data?.status === 'Failed' && r.json.data.errorMessage === d?.errorMessage);
+
+  r = await upload(aliceToken, { name: 'deleted-early.pdf' });
+  const earlyId = r.json?.data?.document?.id;
+  r = await call('DELETE', `/documents/${earlyId}`, aliceToken);
+  await waitForIdle();
+  check('Extract: deleting during processing is safe', r.status === 200 && !(await Document.exists({ _id: earlyId })));
+
+  // A document left in Processing by a server restart is picked up again.
+  const orphanFile = `resume-check-${stamp}.pdf`;
+  fs.writeFileSync(getStoredFilePath(orphanFile), pdfBytes('resume'));
+  const orphan = await Document.create({
+    userId: alice._id,
+    originalName: 'left-over.pdf',
+    storedFileReference: orphanFile,
+    size: pdfBytes('resume').length,
+    mimeType: 'application/pdf',
+  });
+  const resumed = await resumePendingDocuments();
+  await waitForIdle();
+  d = await Document.findById(orphan._id).lean();
+  check('Extract: documents left in Processing are resumed on startup', resumed >= 1 && d?.status === 'Ready' && d.pageCount === 1);
 }
 
 main()
