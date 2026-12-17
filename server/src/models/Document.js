@@ -49,7 +49,21 @@ const documentSchema = new mongoose.Schema(
       min: 0,
     },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      // Shape sent to clients: { id, originalName, size, mimeType, status, errorMessage,
+      // pageCount, createdAt, updatedAt }. Where the file sits on the server stays private.
+      transform: (doc, ret) => {
+        ret.id = String(ret._id);
+        delete ret._id;
+        delete ret.__v;
+        delete ret.userId;
+        delete ret.storedFileReference;
+        return ret;
+      },
+    },
+  },
 );
 
 // Dashboard listing: "my documents, newest first".
