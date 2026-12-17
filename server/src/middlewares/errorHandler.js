@@ -14,19 +14,21 @@ export default function errorHandler(err, req, res, next) {
   const statusCode = err.statusCode || err.status || 500;
   const isServerError = statusCode >= 500;
 
-  if (isServerError) {
+  // `expose` marks errors whose message was written for users (e.g. AI provider
+  // failures). They were already logged where they happened.
+  if (isServerError && !err.expose) {
     console.error(err);
   }
 
   // Never leak internal error details to clients in production.
-  const message = isServerError && env.isProduction ? 'Internal server error' : err.message;
+  const message = isServerError && env.isProduction && !err.expose ? 'Internal server error' : err.message;
 
   res.status(statusCode).json({
     success: false,
     message,
     error: {
       ...(err.details && { details: err.details }),
-      ...(!env.isProduction && isServerError && { stack: err.stack }),
+      ...(!env.isProduction && isServerError && !err.expose && { stack: err.stack }),
     },
   });
 }

@@ -20,6 +20,17 @@ const env = {
   // Where uploaded PDFs are saved. Outside src/ and never served publicly.
   uploadDir: path.resolve(serverRoot, process.env.UPLOAD_DIR || 'uploads'),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 10,
+
+  // AI provider (OpenAI). Optional: without a key the app runs and AI routes
+  // answer 503 "not configured". The key never leaves the server.
+  openaiApiKey: process.env.OPENAI_API_KEY?.trim() || '',
+  openaiChatModel: process.env.OPENAI_CHAT_MODEL || 'gpt-4o-mini',
+  // Only for OpenAI-compatible endpoints (e.g. Azure OpenAI) or tests.
+  openaiBaseUrl: process.env.OPENAI_BASE_URL || undefined,
+  aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS) || 30_000,
+  aiMaxRetries: Number.isInteger(Number(process.env.AI_MAX_RETRIES)) && process.env.AI_MAX_RETRIES !== ''
+    ? Number(process.env.AI_MAX_RETRIES)
+    : 2,
 };
 
 env.maxUploadBytes = env.maxUploadMb * 1024 * 1024;
