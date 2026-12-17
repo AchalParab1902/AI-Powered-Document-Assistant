@@ -1,16 +1,19 @@
 # Backend Server (Node.js & Express)
 
-Express 5 REST API for the AI-Powered Document Assistant, backed by MongoDB Atlas through Mongoose. Later phases add JWT auth, PDF ingestion and the OpenAI RAG pipeline.
+Express 5 REST API for the AI-Powered Document Assistant, backed by MongoDB Atlas through Mongoose, with JWT authentication. Later phases add PDF ingestion and the OpenAI RAG pipeline.
 
 ## Setup
 
 ```bash
 cd server
 npm install
-cp .env.example .env   # then fill in MONGODB_URI
+cp .env.example .env   # then fill in MONGODB_URI and JWT_SECRET
 npm run db:check       # checks the Atlas connection, indexes and models
+npm run auth:check     # checks register / login / me end to end
 npm run dev            # starts with nodemon on http://localhost:5000
 ```
+
+The server will not start without `MONGODB_URI` and a `JWT_SECRET` of at least 32 characters.
 
 Check it works: `GET http://localhost:5000/api/health` → `{ "status": "ok", "database": "connected", ... }`
 
@@ -30,6 +33,25 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run dev` | Start with auto-restart on file changes (nodemon) |
 | `npm start` | Start with plain Node (production) |
 | `npm run db:check` | Ping Atlas, build indexes, test model validation, and save then delete a temporary user |
+| `npm run auth:check` | Run 21 end-to-end auth checks on a random port (temporary user, always deleted) |
+
+## Authentication
+
+| Method | Endpoint | Access | Body | Success |
+|---|---|---|---|---|
+| `POST` | `/api/auth/register` | Public | `{ name, email, password }` | `201` `{ user, token }` |
+| `POST` | `/api/auth/login` | Public | `{ email, password }` | `200` `{ user, token }` |
+| `GET` | `/api/auth/me` | Bearer token | | `200` `{ user }` |
+
+- **Passwords:** hashed with bcrypt (`bcryptjs`, cost 12). They must be 8 characters to 72 bytes, since bcrypt ignores anything past 72 bytes.
+- **Tokens:** HS256 JWTs carrying only `{ userId }`, valid for `JWT_EXPIRES_IN`.
+- **Login errors:** a wrong password and an unknown email return the same `401 Invalid email or password` and take the same time, so attackers can't use login to find out which emails are registered.
+- **Duplicate email:** returns `409`. Invalid input returns `400` with per-field messages in `error.details`.
+- **Protecting a route:** add the `protect` middleware from `middlewares/authMiddleware.js`. It sets `req.user` and rejects missing, tampered, expired or unsigned tokens, and tokens for deleted users, with `401`:
+  ```js
+  router.get('/documents', protect, listDocuments);
+  // then always scope queries: Document.find({ userId: req.user._id })
+  ```
 
 ## Folder structure
 
@@ -42,12 +64,13 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic (PDF, chunking, OpenAI, vector search)
+├── services/          # Business logic: authService (hashing, JWT); later PDF, OpenAI, vector search
 ├── models/            # Mongoose schemas (import from models/index.js)
-├── middlewares/       # notFound, errorHandler; later auth and upload
-└── utils/             # ApiError, response helpers
+├── middlewares/       # notFound, errorHandler, authMiddleware (protect); later upload
+└── utils/             # ApiError, response helpers, input validators
 scripts/
-└── dbCheck.js         # npm run db:check
+├── dbCheck.js         # npm run db:check
+└── authCheck.js       # npm run auth:check
 ```
 
 ## Data models

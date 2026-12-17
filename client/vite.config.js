@@ -8,4 +8,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    // In development, forward /api calls to the Express server, so the
+    // frontend can call "/api/..." with no CORS setup or hardcoded host.
+    proxy: {
+      '/api': 'http://localhost:5000',
+    },
+  },
 })
