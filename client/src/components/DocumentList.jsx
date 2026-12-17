@@ -1,114 +1,148 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { FileText, Loader2, MessageSquare, Trash2 } from 'lucide-react';
-import { formatBytes, formatUploadDate } from '../utils/format';
+import { MessageSquareText, Trash2 } from 'lucide-react';
+import { formatBytes, formatDate } from '../utils/format';
 import StatusBadge from './StatusBadge';
+import Button from './ui/Button';
 
-function DocumentRow({ document, onDelete }) {
-  const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const isReady = document.status === 'Ready';
-
-  async function handleConfirmDelete() {
-    setDeleting(true);
-    // On success the parent removes this row; on failure show it again.
-    const ok = await onDelete(document);
-    if (!ok) {
-      setDeleting(false);
-      setConfirming(false);
-    }
-  }
-
-  const details = [
-    formatBytes(document.size),
-    document.pageCount > 0 && `${document.pageCount} pages`,
-    formatUploadDate(document.createdAt),
-  ].filter(Boolean);
-
+function FileIcon() {
   return (
-    <li className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center flex-shrink-0">
-          <FileText className="w-5 h-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="font-medium text-slate-800 text-sm truncate" title={document.originalName}>
-            {document.originalName}
-          </p>
-          <p className="text-xs text-slate-400">{details.join(' • ')}</p>
-          {document.status === 'Failed' && document.errorMessage && (
-            <p className="text-xs text-red-600 mt-0.5">{document.errorMessage}</p>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3 flex-shrink-0">
-        {confirming ? (
-          <>
-            <span className="text-xs text-slate-600">Delete this document?</span>
-            <button
-              type="button"
-              onClick={handleConfirmDelete}
-              disabled={deleting}
-              className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:bg-red-300 rounded-lg transition"
-            >
-              {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              Delete
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              disabled={deleting}
-              className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
-            >
-              Cancel
-            </button>
-          </>
-        ) : (
-          <>
-            <StatusBadge status={document.status} title={document.errorMessage ?? undefined} />
-            {isReady ? (
-              <Link
-                to={`/chat/${document.id}`}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                Chat
-              </Link>
-            ) : (
-              <button
-                type="button"
-                disabled
-                title={document.status === 'Failed' ? 'This document could not be processed' : 'Available once processing is finished'}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                Chat
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-              title="Delete document"
-              aria-label={`Delete ${document.originalName}`}
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </>
-        )}
-      </div>
-    </li>
+    <span className="relative w-10 h-10 rounded-xl bg-red-50 ring-1 ring-inset ring-red-100 flex items-center justify-center flex-shrink-0" aria-hidden="true">
+      <span className="text-[10px] font-bold tracking-wide text-red-600">PDF</span>
+    </span>
   );
 }
 
-// List of the user's documents. onDelete(document) must return true on success.
-export default function DocumentList({ documents, onDelete }) {
+function ChatAction({ document }) {
+  if (document.status === 'Ready') {
+    return (
+      <Button to={`/chat/${document.id}`} variant="soft" size="sm" icon={MessageSquareText}>
+        Chat
+      </Button>
+    );
+  }
   return (
-    <ul className="divide-y divide-slate-100">
-      {documents.map((document) => (
-        <DocumentRow key={document.id} document={document} onDelete={onDelete} />
+    <Button
+      variant="soft"
+      size="sm"
+      icon={MessageSquareText}
+      disabled
+      title={document.status === 'Failed' ? 'This document could not be processed' : 'Available once processing is finished'}
+    >
+      Chat
+    </Button>
+  );
+}
+
+function DeleteAction({ document, onRequestDelete }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={() => onRequestDelete(document)}
+      className="hover:!text-red-600 hover:!bg-red-50"
+      title="Delete document"
+      aria-label={`Delete ${document.originalName}`}
+      icon={Trash2}
+    />
+  );
+}
+
+function NameCell({ document, showSize = false }) {
+  const details = [showSize && formatBytes(document.size), document.pageCount > 0 ? `${document.pageCount} pages` : !showSize && 'PDF document']
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <div className="flex items-center gap-3 min-w-0">
+      <FileIcon />
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-ink-900 truncate" title={document.originalName}>
+          {document.originalName}
+        </p>
+        {document.status === 'Failed' && document.errorMessage ? (
+          <p className="text-xs text-red-600 truncate" title={document.errorMessage}>
+            {document.errorMessage}
+          </p>
+        ) : (
+          <p className="text-xs text-ink-500">{details}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function DocumentListSkeleton({ rows = 4 }) {
+  return (
+    <ul className="divide-y divide-ink-100" aria-hidden="true">
+      {Array.from({ length: rows }, (_, i) => (
+        <li key={i} className="px-5 py-4 flex items-center gap-3">
+          <span className="skeleton w-10 h-10 rounded-xl" />
+          <div className="flex-1 space-y-2">
+            <span className="block skeleton h-3.5 w-2/5" />
+            <span className="block skeleton h-3 w-1/5" />
+          </div>
+          <span className="hidden md:block skeleton h-6 w-20 rounded-full" />
+        </li>
       ))}
     </ul>
+  );
+}
+
+// The user's documents: a table on wide screens, stacked rows on phones.
+// onRequestDelete(document) opens the confirmation dialog.
+export default function DocumentList({ documents, onRequestDelete }) {
+  return (
+    <>
+      {/* md and up: table */}
+      <div className="hidden md:block overflow-x-auto">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-b border-ink-100 bg-ink-50/60">
+              <th scope="col" className="px-5 py-3 text-xs font-medium text-ink-500">Name</th>
+              <th scope="col" className="px-5 py-3 text-xs font-medium text-ink-500">Size</th>
+              <th scope="col" className="px-5 py-3 text-xs font-medium text-ink-500">Uploaded</th>
+              <th scope="col" className="px-5 py-3 text-xs font-medium text-ink-500">Status</th>
+              <th scope="col" className="px-5 py-3 text-xs font-medium text-ink-500 text-right">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ink-100">
+            {documents.map((document) => (
+              <tr key={document.id} className="group transition-colors hover:bg-ink-50/70">
+                <td className="px-5 py-3.5 max-w-0 w-[44%]">
+                  <NameCell document={document} />
+                </td>
+                <td className="px-5 py-3.5 text-sm text-ink-600 tabular-nums whitespace-nowrap">{formatBytes(document.size)}</td>
+                <td className="px-5 py-3.5 text-sm text-ink-600 whitespace-nowrap">{formatDate(document.createdAt)}</td>
+                <td className="px-5 py-3.5">
+                  <StatusBadge status={document.status} title={document.errorMessage ?? undefined} />
+                </td>
+                <td className="px-5 py-3.5">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <ChatAction document={document} />
+                    <DeleteAction document={document} onRequestDelete={onRequestDelete} />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* phones: stacked rows */}
+      <ul className="md:hidden divide-y divide-ink-100">
+        {documents.map((document) => (
+          <li key={document.id} className="px-4 py-4">
+            <NameCell document={document} showSize />
+            <div className="mt-3 pl-[52px] flex items-center justify-between gap-2">
+              <StatusBadge status={document.status} />
+              <div className="flex items-center gap-1">
+                <ChatAction document={document} />
+                <DeleteAction document={document} onRequestDelete={onRequestDelete} />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

@@ -1,20 +1,141 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 
-:root {
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  color-scheme: light;
+/* Design tokens. Use them as Tailwind classes: bg-brand-600, text-ink-900, font-sans, animate-fade-up ... */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Brand: indigo-violet. Change these to re-theme the whole app. */
+  --color-brand-50: #eef0ff;
+  --color-brand-100: #e0e4ff;
+  --color-brand-200: #c6ccff;
+  --color-brand-300: #a3a9fe;
+  --color-brand-400: #7f80fa;
+  --color-brand-500: #6660f3;
+  --color-brand-600: #5543e6;
+  --color-brand-700: #4835cb;
+  --color-brand-800: #3c2ea4;
+  --color-brand-900: #342b82;
+  --color-brand-950: #1f194c;
+
+  /* Neutrals with a slight cool tint, for text, borders and surfaces. */
+  --color-ink-50: #f7f8fa;
+  --color-ink-100: #eff1f5;
+  --color-ink-200: #e2e5ec;
+  --color-ink-300: #cbd0da;
+  --color-ink-400: #969eb0;
+  --color-ink-500: #69718a;
+  --color-ink-600: #4d5470;
+  --color-ink-700: #3a3f57;
+  --color-ink-800: #252a3d;
+  --color-ink-900: #151827;
+  --color-ink-950: #0b0d18;
+
+  --shadow-card: 0 1px 2px 0 rgb(21 24 39 / 0.04), 0 1px 3px 0 rgb(21 24 39 / 0.04);
+  --shadow-raised: 0 4px 12px -2px rgb(21 24 39 / 0.08), 0 2px 4px -2px rgb(21 24 39 / 0.04);
+  --shadow-overlay: 0 24px 48px -12px rgb(21 24 39 / 0.25);
+  --shadow-brand: 0 6px 20px -6px rgb(85 67 230 / 0.55);
+
+  --animate-fade-up: fade-up 0.35s cubic-bezier(0.21, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-scale-in: scale-in 0.2s cubic-bezier(0.21, 1, 0.36, 1) both;
+  --animate-slide-in-left: slide-in-left 0.25s cubic-bezier(0.21, 1, 0.36, 1) both;
+  --animate-toast-in: toast-in 0.3s cubic-bezier(0.21, 1, 0.36, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-loading-bar: loading-bar 1.1s ease-in-out infinite;
+
+  @keyframes loading-bar {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(200%); }
+  }
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.96) translateY(4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  @keyframes slide-in-left {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  background-color: #f8fafc;
-  color: #0f172a;
-  min-height: 100vh;
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  body {
+    @apply bg-ink-50 text-ink-900 font-sans min-h-screen;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  ::selection {
+    @apply bg-brand-200 text-brand-950;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
 }
 
-#root {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+/* Small set of shared component classes, so every card and field looks the same. */
+@layer components {
+  .card {
+    @apply bg-white border border-ink-200/80 rounded-2xl shadow-card;
+  }
+
+  .input {
+    @apply w-full h-11 px-3.5 bg-white border border-ink-200 rounded-xl text-sm text-ink-900 placeholder:text-ink-400
+      shadow-[0_1px_2px_0_rgb(21_24_39/0.04)] transition
+      hover:border-ink-300 focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
+  }
+
+  .input[aria-invalid="true"] {
+    @apply border-red-400 focus:border-red-500 focus:ring-red-500/15;
+  }
+
+  .skeleton {
+    @apply rounded-md animate-shimmer;
+    background-image: linear-gradient(90deg, var(--color-ink-100) 0%, var(--color-ink-200) 50%, var(--color-ink-100) 100%);
+    background-size: 200% 100%;
+  }
+
+  /* Thin scrollbars inside panels (sidebar, chat). */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-200) transparent;
+  }
+}
+
+/* Respect users who ask their OS for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

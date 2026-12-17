@@ -1,21 +1,19 @@
-import { CheckCircle2, Clock, XCircle } from 'lucide-react';
-
 const STYLES = {
-  Ready: { icon: CheckCircle2, className: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
-  Processing: { icon: Clock, className: 'bg-amber-50 text-amber-700 border-amber-100' },
-  Failed: { icon: XCircle, className: 'bg-red-50 text-red-700 border-red-100' },
+  Ready: { dot: 'bg-emerald-500', className: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15', label: 'Ready' },
+  Processing: { dot: 'bg-amber-500 animate-pulse', className: 'bg-amber-50 text-amber-700 ring-amber-600/20', label: 'Processing' },
+  Failed: { dot: 'bg-red-500', className: 'bg-red-50 text-red-700 ring-red-600/15', label: 'Failed' },
 };
 
-// Shows a document's processing status: Processing, Ready or Failed.
+// A document's processing status: Processing, Ready or Failed.
 export default function StatusBadge({ status, title }) {
-  const { icon: Icon, className } = STYLES[status] ?? STYLES.Processing;
+  const style = STYLES[status] ?? STYLES.Processing;
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${className}`}
+      className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-xs font-medium ring-1 ring-inset whitespace-nowrap ${style.className}`}
     >
-      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-      {status}
+      <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} aria-hidden="true" />
+      {style.label}
     </span>
   );
 }
