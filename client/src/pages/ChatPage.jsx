@@ -189,6 +189,18 @@ function Conversation({ documentId }) {
     };
   }, [documentId]);
 
+  // While the document is still being processed, check its status every few seconds.
+  const isProcessing = docState.document?.status === 'Processing';
+  useEffect(() => {
+    if (!isProcessing) return undefined;
+    const timer = setInterval(() => {
+      getDocument(documentId)
+        .then((document) => setDocState((prev) => ({ ...prev, document })))
+        .catch(() => {}); // keep showing the last known state
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [isProcessing, documentId]);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, thinking]);
@@ -322,8 +334,8 @@ function Conversation({ documentId }) {
           <p className="max-w-3xl mx-auto mb-3 flex items-center gap-2 text-xs text-amber-700 bg-amber-50 ring-1 ring-inset ring-amber-200 rounded-lg px-3 py-2">
             <Info className="w-4 h-4 flex-shrink-0" />
             {document.status === 'Failed'
-              ? 'This document could not be processed, so questions are unavailable.'
-              : 'This document is still being processed. You can ask questions once it is ready.'}
+              ? `This document could not be processed, so questions are unavailable. ${document.errorMessage ?? ''}`
+              : 'Reading this document’s text. This page updates automatically when it is ready.'}
           </p>
         )}
         <form

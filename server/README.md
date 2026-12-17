@@ -4,6 +4,8 @@ Express 5 REST API for the AI-Powered Document Assistant, backed by MongoDB Atla
 
 ## Setup
 
+Requires Node.js 22.13 or newer (for `pdfjs-dist`).
+
 ```bash
 cd server
 npm install
@@ -34,7 +36,8 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm start` | Start with plain Node (production) |
 | `npm run db:check` | Ping Atlas, build indexes, test model validation, and save then delete a temporary user |
 | `npm run auth:check` | Run 21 end-to-end auth checks on a random port (temporary user, always deleted) |
-| `npm run docs:check` | Run 36 end-to-end document checks: upload validation, ownership, pagination, stats, delete (temporary users and files, always deleted) |
+| `npm run docs:check` | Run 42 end-to-end document checks: upload validation, ownership, pagination, stats, delete, text extraction and resume after restart (temporary users and files, always deleted) |
+| `npm run pdf:check` | Run 11 text-extraction checks on PDFs generated in memory. Needs no database or `.env` values beyond the required ones |
 
 ## Authentication
 
@@ -70,7 +73,26 @@ All routes need a Bearer token and only ever see the logged-in user's own docume
 - **Validation:** the file must be sent as `application/pdf`, end in `.pdf`, and actually start with the PDF signature `%PDF-`. Anything else is `400`. Files over `MAX_UPLOAD_MB` (default 10) are `413`. Rejected files are never kept on disk.
 - **Storage:** files are saved in `UPLOAD_DIR` (default `server/uploads/`, git-ignored) under a random name. The user's file name is only stored in the database, and the server path is never sent to clients.
 - **Ownership:** another user's document, a deleted one and a malformed id all return the same `404`, so ids cannot be probed.
-- **Status:** uploads stay `Processing` until text extraction (Phase 8) and embeddings (Phase 11) are added.
+
+### Processing (text extraction)
+
+After an upload is saved, the API responds straight away and the PDF is processed in the background (`services/documentProcessor.js`, at most 2 at a time):
+
+1. `services/pdfService.js` reads the text of every page with [`pdfjs-dist`](https://github.com/mozilla/pdf.js), keeping page numbers for later citations.
+2. Success: `status: "Ready"` and `pageCount` are saved. Problem: `status: "Failed"` and a message the user can act on in `errorMessage`:
+
+| Problem | `errorMessage` |
+|---|---|
+| No text (scanned or image-only PDF, under 20 characters) | No readable text was found in this PDF. Scanned documents and image-only PDFs are not supported yet. |
+| Password-protected | This PDF is password-protected. Remove the password and upload it again. |
+| Damaged or not really a PDF | This file could not be read as a PDF. It may be damaged or incomplete. |
+| Takes over 60 seconds | Reading this PDF took too long. Try a smaller or simpler file. |
+| Anything unexpected (logged on the server) | Something went wrong while processing this document. Please try uploading it again. |
+
+- **Restarts:** on startup the server re-queues any document still in `Processing`, so uploads interrupted by a restart are not stuck.
+- **Deletes during processing** are safe: a status update only applies while the document is still `Processing`.
+- **Extracted text is not stored yet.** Phase 11 adds chunking and embeddings to the same step, before `Ready`.
+- The frontend refreshes the list every 2.5 seconds while anything is `Processing`.
 
 ## Folder structure
 
@@ -83,13 +105,16 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService (hashing, JWT); later PDF, OpenAI, vector search
+├── services/          # Business logic: authService, documentService, pdfService, documentProcessor; later OpenAI, vector search
 ├── models/            # Mongoose schemas (import from models/index.js)
 ├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf)
 └── utils/             # ApiError, response helpers, input validators
 scripts/
 ├── dbCheck.js         # npm run db:check
-└── authCheck.js       # npm run auth:check
+├── authCheck.js       # npm run auth:check
+├── docsCheck.js       # npm run docs:check
+├── pdfCheck.js        # npm run pdf:check
+└── lib/makeTestPdf.js # builds small test PDFs in memory
 ```
 
 ## Data models

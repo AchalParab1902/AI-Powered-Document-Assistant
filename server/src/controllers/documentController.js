@@ -2,6 +2,7 @@ import { Document, DOCUMENT_STATUS } from '../models/index.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { removeUploadedFile } from '../middlewares/uploadMiddleware.js';
 import { deleteDocumentCompletely, findOwnedDocument } from '../services/documentService.js';
+import { enqueueDocument } from '../services/documentProcessor.js';
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
@@ -32,8 +33,8 @@ export async function uploadDocument(req, res) {
     throw err;
   }
 
-  // Text extraction (Phase 8) and embeddings (Phase 11) will start here and
-  // move the status to Ready or Failed.
+  // Extract text in the background; the status moves to Ready or Failed.
+  enqueueDocument(document._id);
 
   sendSuccess(res, {
     statusCode: 201,

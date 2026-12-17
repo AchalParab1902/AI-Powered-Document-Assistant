@@ -1,10 +1,15 @@
 import app from './app.js';
 import env from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
+import { resumePendingDocuments } from './services/documentProcessor.js';
 
 async function start() {
   // Connect to the database first: no point accepting requests without it.
   await connectDB();
+
+  // Finish any uploads that were still being processed when the server last stopped.
+  const resumed = await resumePendingDocuments();
+  if (resumed > 0) console.log(`Resuming processing of ${resumed} document(s)`);
 
   const server = app.listen(env.port, () => {
     console.log(`Server running in ${env.nodeEnv} mode on http://localhost:${env.port}`);
