@@ -64,6 +64,25 @@ export async function listDocuments(req, res) {
   });
 }
 
+// GET /api/documents/stats  (totals for the dashboard)
+export async function getDocumentStats(req, res) {
+  const groups = await Document.aggregate([
+    { $match: { userId: req.user._id } },
+    { $group: { _id: '$status', count: { $sum: 1 }, size: { $sum: '$size' } } },
+  ]);
+
+  const byStatus = Object.fromEntries(Object.values(DOCUMENT_STATUS).map((status) => [status, 0]));
+  let total = 0;
+  let totalSize = 0;
+  for (const group of groups) {
+    byStatus[group._id] = group.count;
+    total += group.count;
+    totalSize += group.size;
+  }
+
+  sendSuccess(res, { message: 'Document stats', data: { total, totalSize, byStatus } });
+}
+
 // GET /api/documents/:id
 export async function getDocument(req, res) {
   const document = await findOwnedDocument(req.params.id, req.user._id);

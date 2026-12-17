@@ -1,3 +1,13 @@
+// "Alice Smith" -> "AS"
+export function initials(name = '') {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
+}
+
 // 2516582 -> "2.4 MB"
 export function formatBytes(bytes) {
   if (!bytes) return '0 B';
@@ -7,12 +17,18 @@ export function formatBytes(bytes) {
   return `${value.toFixed(i === 0 || value >= 10 ? 0 : 1)} ${units[i]}`;
 }
 
-// "Uploaded today", "Uploaded yesterday", or "Uploaded 3 Dec 2026"
-export function formatUploadDate(isoDate) {
+// "Today", "Yesterday", or "3 Dec 2026"
+export function formatDate(isoDate) {
   const date = new Date(isoDate);
   const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const daysAgo = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000);
-  if (daysAgo === 0) return 'Uploaded today';
-  if (daysAgo === 1) return 'Uploaded yesterday';
-  return `Uploaded ${date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  if (daysAgo === 0) return 'Today';
+  if (daysAgo === 1) return 'Yesterday';
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// "Uploaded today", "Uploaded yesterday", or "Uploaded 3 Dec 2026"
+export function formatUploadDate(isoDate) {
+  const label = formatDate(isoDate);
+  return `Uploaded ${/^\d/.test(label) ? label : label.toLowerCase()}`;
 }

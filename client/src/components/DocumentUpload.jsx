@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import { Loader2, UploadCloud } from 'lucide-react';
+import { FileUp, Loader2, ShieldCheck, UploadCloud } from 'lucide-react';
 import { getApiError } from '../api/client';
 import { MAX_UPLOAD_MB, uploadDocument, validatePdfFile } from '../api/documents';
 import FormAlert from './FormAlert';
 
 // Drag-and-drop (or click-to-browse) area that uploads one PDF at a time.
 // Calls onUploaded(document) when the server has accepted the file.
-export default function DocumentUpload({ onUploaded }) {
+export default function DocumentUpload({ onUploaded, id }) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
   const [progress, setProgress] = useState(null); // null when idle, 0-100 while uploading
@@ -58,7 +58,7 @@ export default function DocumentUpload({ onUploaded }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div id={id} className="card p-2 h-full flex flex-col gap-2 scroll-mt-24">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -69,54 +69,63 @@ export default function DocumentUpload({ onUploaded }) {
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         disabled={isUploading}
-        className={`w-full border-2 border-dashed rounded-2xl p-8 bg-white text-center transition group shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-          isDragging ? 'border-indigo-500 bg-indigo-50/50' : 'border-slate-300 hover:border-indigo-500'
+        className={`group relative flex-1 min-h-[220px] w-full rounded-xl border-2 border-dashed px-6 py-8 text-center transition-all duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/20 ${
+          isDragging
+            ? 'border-brand-500 bg-brand-50/70 scale-[0.995]'
+            : 'border-ink-200 bg-gradient-to-b from-ink-50/80 to-white hover:border-brand-400 hover:bg-brand-50/30'
         } ${isUploading ? 'cursor-wait' : 'cursor-pointer'}`}
       >
-        <div className="pointer-events-none">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 group-hover:scale-105 transition">
-            {isUploading ? <Loader2 className="w-7 h-7 animate-spin" /> : <UploadCloud className="w-7 h-7" />}
+        <div className="pointer-events-none flex flex-col items-center justify-center h-full">
+          <div
+            className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-200 ${
+              isDragging || isUploading
+                ? 'bg-brand-600 text-white shadow-brand'
+                : 'bg-white text-brand-600 shadow-raised ring-1 ring-ink-200/70 group-hover:-translate-y-0.5 group-hover:shadow-brand group-hover:bg-brand-600 group-hover:text-white'
+            }`}
+          >
+            {isUploading ? <Loader2 className="w-6 h-6 animate-spin" /> : isDragging ? <FileUp className="w-6 h-6" /> : <UploadCloud className="w-6 h-6" />}
           </div>
 
           {isUploading ? (
-            <>
-              <h3 className="text-base font-semibold text-slate-800 truncate">Uploading {uploadingName}</h3>
+            <div className="mt-5 w-full max-w-sm">
+              <p className="text-sm font-semibold text-ink-900 truncate">Uploading {uploadingName}</p>
               <div
-                className="mt-4 h-2 max-w-sm mx-auto rounded-full bg-slate-100 overflow-hidden"
+                className="mt-3 h-1.5 rounded-full bg-ink-200/70 overflow-hidden"
                 role="progressbar"
+                aria-label="Upload progress"
                 aria-valuenow={progress}
                 aria-valuemin={0}
                 aria-valuemax={100}
               >
-                <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
+                <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-600 transition-[width] duration-200" style={{ width: `${progress}%` }} />
               </div>
-              <p className="text-xs text-slate-500 mt-2">{progress}%</p>
-            </>
+              <p className="mt-2 text-xs text-ink-500 tabular-nums">{progress}% uploaded</p>
+            </div>
           ) : (
             <>
-              <h3 className="text-base font-semibold text-slate-800">
-                {isDragging ? 'Drop your PDF here' : 'Upload a PDF Document'}
-              </h3>
-              <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
-                Drag and drop your file here, or click to browse. Max file size: {MAX_UPLOAD_MB} MB.
+              <p className="mt-5 text-[15px] font-semibold text-ink-900">
+                {isDragging ? 'Drop to upload' : (
+                  <>
+                    <span className="text-brand-600">Click to upload</span> or drag and drop
+                  </>
+                )}
               </p>
-              <span className="inline-block mt-4 px-4 py-2 bg-slate-100 group-hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition">
-                Select PDF File
-              </span>
+              <p className="mt-1.5 text-sm text-ink-500">PDF documents with selectable text, up to {MAX_UPLOAD_MB} MB</p>
             </>
           )}
         </div>
       </button>
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept="application/pdf,.pdf"
-        className="hidden"
-        onChange={handleInputChange}
-      />
+      <input ref={inputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handleInputChange} />
 
-      <FormAlert message={error} />
+      {error ? (
+        <FormAlert message={error} onDismiss={() => setError('')} />
+      ) : (
+        <p className="flex items-center justify-center gap-1.5 py-1.5 text-xs text-ink-400">
+          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+          Files are stored privately and only visible to you
+        </p>
+      )}
     </div>
   );
 }

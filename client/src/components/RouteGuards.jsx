@@ -1,11 +1,15 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { LogoMark } from './ui/Logo';
 import useAuth from '../context/useAuth';
 
+// Shown while a saved login is being checked with the server.
 function FullPageSpinner() {
   return (
-    <div className="flex items-center justify-center py-24 text-slate-400" role="status">
-      <Loader2 className="w-6 h-6 animate-spin" />
+    <div className="min-h-screen flex flex-col items-center justify-center gap-5" role="status">
+      <LogoMark className="w-11 h-11 rounded-xl shadow-brand animate-pulse" />
+      <span className="w-24 h-1 rounded-full bg-ink-200 overflow-hidden">
+        <span className="block h-full w-1/2 rounded-full bg-brand-500 animate-loading-bar" />
+      </span>
       <span className="sr-only">Loading…</span>
     </div>
   );

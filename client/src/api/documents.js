@@ -24,6 +24,12 @@ export async function listDocuments({ page = 1, limit = 20 } = {}) {
   return data.data; // { documents, pagination }
 }
 
+// { total, totalSize, byStatus: { Processing, Ready, Failed } }
+export async function getDocumentStats() {
+  const { data } = await api.get('/documents/stats');
+  return data.data;
+}
+
 export async function getDocument(id) {
   const { data } = await api.get(`/documents/${id}`);
   return data.data.document;
