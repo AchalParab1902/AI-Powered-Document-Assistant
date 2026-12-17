@@ -1,4 +1,9 @@
 import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// server/ folder, so relative paths in .env do not depend on where node was started.
+const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // Central place for reading environment variables, so the rest of the
 // code never touches process.env directly.
@@ -12,7 +17,12 @@ const env = {
   mongodbDbName: process.env.MONGODB_DB_NAME || 'doc-assistant',
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  // Where uploaded PDFs are saved. Outside src/ and never served publicly.
+  uploadDir: path.resolve(serverRoot, process.env.UPLOAD_DIR || 'uploads'),
+  maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 10,
 };
+
+env.maxUploadBytes = env.maxUploadMb * 1024 * 1024;
 
 env.isProduction = env.nodeEnv === 'production';
 

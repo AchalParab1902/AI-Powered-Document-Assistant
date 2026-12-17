@@ -1,111 +1,136 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import { UploadCloud, FileText, Trash2, MessageSquare, CheckCircle2, Clock } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, FileText, Loader2 } from 'lucide-react';
+import { getApiError } from '../api/client';
+import { deleteDocument, listDocuments, notifyDocumentsChanged } from '../api/documents';
+import useAuth from '../context/useAuth';
+import DocumentUpload from '../components/DocumentUpload';
+import DocumentList from '../components/DocumentList';
+import FormAlert from '../components/FormAlert';
+
+const PAGE_SIZE = 10;
 
 export default function DashboardPage() {
+  const { user } = useAuth();
+  const [page, setPage] = useState(1);
+  const [documents, setDocuments] = useState([]);
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadDocuments = useCallback(async (pageToLoad) => {
+    setLoading(true);
+    try {
+      const result = await listDocuments({ page: pageToLoad, limit: PAGE_SIZE });
+      // Deleting the last item on a later page leaves it empty: step back one page.
+      if (result.documents.length === 0 && pageToLoad > 1) {
+        setPage(pageToLoad - 1);
+        return;
+      }
+      setDocuments(result.documents);
+      setPagination(result.pagination);
+      setError('');
+    } catch (err) {
+      setError(getApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDocuments(page);
+  }, [page, loadDocuments]);
+
+  function handleUploaded() {
+    notifyDocumentsChanged();
+    // The new document is the newest, so it appears at the top of page 1.
+    if (page === 1) loadDocuments(1);
+    else setPage(1);
+  }
+
+  async function handleDelete(document) {
+    try {
+      await deleteDocument(document.id);
+      notifyDocumentsChanged();
+      await loadDocuments(page);
+      return true;
+    } catch (err) {
+      setError(`Could not delete "${document.originalName}": ${getApiError(err).message}`);
+      return false;
+    }
+  }
+
+  const { total, totalPages } = pagination;
+
   return (
     <div className="space-y-6">
-      {/* Page Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Document Dashboard</h1>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          Welcome{user?.name ? `, ${user.name}` : ''}
+        </h1>
         <p className="text-slate-500 text-sm mt-1">
           Upload and manage your PDF documents to ask questions and extract insights with AI.
         </p>
       </div>
 
-      {/* Upload Dropzone Placeholder */}
-      <div className="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-2xl p-8 bg-white text-center cursor-pointer transition group shadow-sm">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 group-hover:scale-105 transition">
-          <UploadCloud className="w-7 h-7" />
-        </div>
-        <h3 className="text-base font-semibold text-slate-800">
-          Upload a PDF Document
-        </h3>
-        <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
-          Drag and drop your file here, or click to browse. Max file size: 10MB.
-        </p>
-        <span className="inline-block mt-4 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition">
-          Select PDF File
-        </span>
-      </div>
+      <DocumentUpload onUploaded={handleUploaded} />
 
-      {/* Uploaded Documents List */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+      <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="text-base font-semibold text-slate-800">Your Uploaded Documents</h2>
-          <span className="text-xs text-slate-500">2 Documents Found</span>
+          <span className="text-xs text-slate-500">
+            {total} {total === 1 ? 'Document' : 'Documents'}
+          </span>
         </div>
 
-        <div className="divide-y divide-slate-100">
-          {/* Document Row 1 */}
-          <div className="px-6 py-4 flex items-center justify-between hover:bg-slate-50 transition">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
-                <FileText className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="font-medium text-slate-800 text-sm">Rental_Agreement.pdf</p>
-                <p className="text-xs text-slate-400">2.4 MB • 14 pages • Uploaded today</p>
-              </div>
-            </div>
+        {error && (
+          <div className="px-6 pt-4">
+            <FormAlert message={error} />
+          </div>
+        )}
 
-            <div className="flex items-center gap-4">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Ready
-              </span>
-              <Link
-                to="/chat/rental-agreement"
-                className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                Chat
-              </Link>
+        {loading && documents.length === 0 ? (
+          <div className="px-6 py-12 flex items-center justify-center gap-2 text-sm text-slate-500">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            Loading your documents...
+          </div>
+        ) : documents.length === 0 ? (
+          !error && (
+            <div className="px-6 py-12 text-center">
+              <FileText className="w-8 h-8 mx-auto text-slate-300" />
+              <p className="text-sm font-medium text-slate-600 mt-3">No documents yet</p>
+              <p className="text-xs text-slate-400 mt-1">Upload your first PDF above to get started.</p>
+            </div>
+          )
+        ) : (
+          <DocumentList documents={documents} onDelete={handleDelete} />
+        )}
+
+        {totalPages > 1 && (
+          <div className="px-6 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex gap-2">
               <button
                 type="button"
-                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                title="Delete document"
+                onClick={() => setPage((p) => p - 1)}
+                disabled={page <= 1 || loading}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Document Row 2 */}
-          <div className="px-6 py-4 flex items-center justify-between hover:bg-slate-50 transition">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
-                <FileText className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="font-medium text-slate-800 text-sm">Employee_Handbook_2026.pdf</p>
-                <p className="text-xs text-slate-400">5.1 MB • 32 pages • Uploaded yesterday</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100">
-                <Clock className="w-3.5 h-3.5" />
-                Processing
-              </span>
-              <button
-                disabled
-                className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-400 bg-slate-100 rounded-lg cursor-not-allowed"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                Chat
+                <ChevronLeft className="w-3.5 h-3.5" /> Previous
               </button>
               <button
                 type="button"
-                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                title="Delete document"
+                onClick={() => setPage((p) => p + 1)}
+                disabled={page >= totalPages || loading}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
-                <Trash2 className="w-4 h-4" />
+                Next <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
-        </div>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

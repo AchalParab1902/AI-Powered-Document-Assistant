@@ -34,6 +34,7 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm start` | Start with plain Node (production) |
 | `npm run db:check` | Ping Atlas, build indexes, test model validation, and save then delete a temporary user |
 | `npm run auth:check` | Run 21 end-to-end auth checks on a random port (temporary user, always deleted) |
+| `npm run docs:check` | Run 34 end-to-end document checks: upload validation, ownership, pagination, delete (temporary users and files, always deleted) |
 
 ## Authentication
 
@@ -53,6 +54,23 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
   // then always scope queries: Document.find({ userId: req.user._id })
   ```
 
+## Documents
+
+All routes need a Bearer token and only ever see the logged-in user's own documents.
+
+| Method | Endpoint | Body / query | Success |
+|---|---|---|---|
+| `POST` | `/api/documents/upload` | `multipart/form-data`, one PDF in field `file` | `201` `{ document }` with `status: "Processing"` |
+| `GET` | `/api/documents` | `?page=1&limit=20` (limit max 50), newest first | `200` `{ documents, pagination: { page, limit, total, totalPages } }` |
+| `GET` | `/api/documents/:id` | | `200` `{ document }` |
+| `GET` | `/api/documents/:id/status` | | `200` `{ id, status, errorMessage }` |
+| `DELETE` | `/api/documents/:id` | | `200`, removes the record, its chunks and embeddings, and the file |
+
+- **Validation:** the file must be sent as `application/pdf`, end in `.pdf`, and actually start with the PDF signature `%PDF-`. Anything else is `400`. Files over `MAX_UPLOAD_MB` (default 10) are `413`. Rejected files are never kept on disk.
+- **Storage:** files are saved in `UPLOAD_DIR` (default `server/uploads/`, git-ignored) under a random name. The user's file name is only stored in the database, and the server path is never sent to clients.
+- **Ownership:** another user's document, a deleted one and a malformed id all return the same `404`, so ids cannot be probed.
+- **Status:** uploads stay `Processing` until text extraction (Phase 8) and embeddings (Phase 11) are added.
+
 ## Folder structure
 
 ```
@@ -66,7 +84,7 @@ src/
 ├── controllers/       # Request handlers: read req, call services, send res
 ├── services/          # Business logic: authService (hashing, JWT); later PDF, OpenAI, vector search
 ├── models/            # Mongoose schemas (import from models/index.js)
-├── middlewares/       # notFound, errorHandler, authMiddleware (protect); later upload
+├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf)
 └── utils/             # ApiError, response helpers, input validators
 scripts/
 ├── dbCheck.js         # npm run db:check

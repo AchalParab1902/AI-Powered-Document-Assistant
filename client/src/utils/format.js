@@ -1,0 +1,18 @@
+// 2516582 -> "2.4 MB"
+export function formatBytes(bytes) {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  const value = bytes / 1024 ** i;
+  return `${value.toFixed(i === 0 || value >= 10 ? 0 : 1)} ${units[i]}`;
+}
+
+// "Uploaded today", "Uploaded yesterday", or "Uploaded 3 Dec 2026"
+export function formatUploadDate(isoDate) {
+  const date = new Date(isoDate);
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const daysAgo = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86400000);
+  if (daysAgo === 0) return 'Uploaded today';
+  if (daysAgo === 1) return 'Uploaded yesterday';
+  return `Uploaded ${date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
