@@ -1,5 +1,14 @@
-import { AlertCircle, RotateCcw, Sparkles } from 'lucide-react';
+import { AlertCircle, Files, Info, RotateCcw, Sparkles } from 'lucide-react';
 import SourceCitations from './SourceCitations';
+
+// Says where an answer comes from when it has no pages to show. Older answers
+// have no toolsUsed, so nothing is said about them.
+function originNote({ role, toolsUsed }) {
+  if (role !== 'assistant' || !toolsUsed) return null;
+  if (toolsUsed.length === 0) return { icon: Info, text: 'General answer, not from your document' };
+  if (toolsUsed.some((name) => name.startsWith('getUserDocument'))) return { icon: Files, text: 'From your document list' };
+  return null;
+}
 
 export function AssistantAvatar() {
   return (
@@ -9,10 +18,11 @@ export function AssistantAvatar() {
   );
 }
 
-// message: { role, content, failed?, truncated?, sourceReferences? }
+// message: { role, content, failed?, truncated?, sourceReferences?, toolsUsed? }
 // Content is always rendered as plain text, never as HTML.
 export default function MessageBubble({ message, userInitials, onRetry, retryDisabled }) {
   const isUser = message.role === 'user';
+  const origin = originNote(message);
   return (
     <div className={`flex gap-3 animate-fade-up ${isUser ? 'justify-end' : ''}`}>
       {!isUser && <AssistantAvatar />}
@@ -45,6 +55,13 @@ export default function MessageBubble({ message, userInitials, onRetry, retryDis
 
         {message.truncated && (
           <p className="mt-1.5 text-xs text-ink-500">This answer reached the length limit. Ask to continue for the rest.</p>
+        )}
+
+        {origin && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-ink-500">
+            <origin.icon className="w-3.5 h-3.5 text-ink-400" aria-hidden="true" />
+            {origin.text}
+          </p>
         )}
 
         {message.sourceReferences?.length > 0 && <SourceCitations sources={message.sourceReferences} />}

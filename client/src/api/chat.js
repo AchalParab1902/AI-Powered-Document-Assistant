@@ -35,12 +35,13 @@ export async function getMessages(sessionId, { before } = {}) {
   return data.data;
 }
 
-// Asks a question; the server saves it together with the answer.
+// Asks the agent, which searches the document or looks up account facts as
+// needed. The server saves the question together with the answer.
 // Returns { session, userMessage, assistantMessage }.
 export async function sendMessage(sessionId, content) {
-  // The server may try the AI provider up to 3 times, 30 s each, so wait
-  // longer than the default and let its clearer error message arrive.
-  const { data } = await api.post(`/chat/sessions/${sessionId}/messages`, { content }, { timeout: 110_000 });
+  // One answer can take several AI requests, each with retries, so wait
+  // longer than the default and let the server's clearer error message arrive.
+  const { data } = await api.post('/agent/chat', { sessionId, message: content }, { timeout: 160_000 });
   return data.data;
 }
 

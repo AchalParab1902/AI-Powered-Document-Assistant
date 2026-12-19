@@ -19,8 +19,10 @@ export function embed(text) {
 
 // Points the app at the fake server. `fake.answer`: function returning the reply
 // (may be async). `fake.finishReason`: sent with it. `fake.fail`: chat requests fail.
+// When document search is offered it is used once before answering, unless
+// `fake.steps` says what to do in turn: [[name, args], ...] for tool calls, or a text.
 export async function startFakeRagAi(env) {
-  const fake = { answer: () => 'Answer [S1].', finishReason: 'stop', fail: false, chatRequests: [] };
+  const fake = { answer: () => 'Answer [S1].', finishReason: 'stop', fail: false, steps: null, chatRequests: [] };
   const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', (chunk) => (raw += chunk));
@@ -35,7 +37,22 @@ export async function startFakeRagAi(env) {
       }
       fake.chatRequests.push(body.messages);
       if (fake.fail) return send(500, { error: { message: 'Fake failure', type: 'server_error' } });
-      const content = await fake.answer();
+      const question = body.messages.at(-1);
+      const canSearch = body.tools?.some((t) => t.function.name === 'searchDocument');
+      const calls = fake.steps ? fake.steps.shift() : canSearch && question.role === 'user' && [['searchDocument', { query: question.content }]];
+      if (Array.isArray(calls)) {
+        const toolCalls = calls.map(([name, args], i) => ({
+          id: `call_${fake.chatRequests.length}_${i}`,
+          type: 'function',
+          function: { name, arguments: JSON.stringify(args) },
+        }));
+        return send(200, {
+          model: 'fake-model',
+          choices: [{ index: 0, message: { role: 'assistant', content: null, tool_calls: toolCalls }, finish_reason: 'tool_calls' }],
+          usage: { prompt_tokens: 1, completion_tokens: 1 },
+        });
+      }
+      const content = calls || (await fake.answer());
       return send(200, {
         model: 'fake-model',
         choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: fake.finishReason }],

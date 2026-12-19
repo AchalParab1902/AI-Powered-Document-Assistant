@@ -4,7 +4,7 @@ import { validateChatMessage } from '../utils/validators.js';
 import { MAX_MESSAGE_LENGTH, simpleChat } from '../services/chatService.js';
 import { answerFromDocument } from '../services/ragService.js';
 
-function readChatInput(body) {
+export function readChatInput(body) {
   const errors = validateChatMessage(body, { maxLength: MAX_MESSAGE_LENGTH });
   if (Object.keys(errors).length > 0) {
     // The message is shown to the user as is, so use the specific problem.

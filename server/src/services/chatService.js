@@ -31,16 +31,17 @@ export function trimHistory(history) {
   return kept;
 }
 
+// Lets the model understand "today" or "last week" (UTC, like the upload dates).
+export const todayLine = () => `Today's date is ${new Date().toISOString().slice(0, 10)}.`;
+
 // General chat that can also answer questions about the user's document list.
 // Nothing is stored: the caller sends the earlier messages along. Saved
 // conversations are in sessionService.js.
 export async function simpleChat({ message, history = [], userId }) {
-  // Lets the model understand "today" or "last week" (UTC, like the upload dates).
-  const today = `Today's date is ${new Date().toISOString().slice(0, 10)}.`;
   return generateChatWithTools({
     userId,
     messages: [
-      { role: 'system', content: `${SIMPLE_CHAT_SYSTEM_PROMPT} ${today}` },
+      { role: 'system', content: `${SIMPLE_CHAT_SYSTEM_PROMPT} ${todayLine()}` },
       ...trimHistory(history),
       { role: 'user', content: message },
     ],

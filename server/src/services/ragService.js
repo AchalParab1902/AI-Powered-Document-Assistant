@@ -7,6 +7,8 @@ import { searchChunks } from './vectorService.js';
 
 // Retrieval-augmented generation: find the passages of a document that are
 // closest to the question, and let the model answer from those only.
+// The app's chat uses these parts through agentService.js, which lets the model
+// decide when to search.
 
 export const MAX_EXCERPTS = 6; // about 4800 characters of context
 const SNIPPET_LENGTH = 240;
@@ -37,19 +39,17 @@ export function mergeResults(lists, limit) {
   return [...merged.values()];
 }
 
-async function retrieveExcerpts(document, message, history) {
-  // A follow-up such as "and how much is it?" means little on its own, so also
-  // search with the previous question added to it.
-  const previous = history.findLast((m) => m.role === 'user');
-  const queries = previous ? [message, `${previous.content}\n${message}`] : [message];
-
+// The passages of the document that match the queries best, at most MAX_EXCERPTS in total.
+export async function findExcerpts(document, queries) {
   const vectors = await generateEmbeddings(queries);
   const results = await Promise.all(
     vectors.map((queryVector) =>
       searchChunks({ queryVector, userId: document.userId, documentId: document._id, limit: MAX_EXCERPTS }),
     ),
   );
-  return mergeResults(results, MAX_EXCERPTS);
+  const excerpts = mergeResults(results, MAX_EXCERPTS);
+  if (excerpts.length === 0) throw await explainNoResults(document);
+  return excerpts;
 }
 
 // A nearest-neighbour search always finds something in a searchable document,
@@ -62,12 +62,19 @@ async function explainNoResults(document) {
   return new ApiError(409, 'This document was uploaded before AI answers were available. Delete it and upload it again.', { code: 'NO_CHUNKS' });
 }
 
+// Stops document text from imitating the tags used in the prompts.
+const clean = (text) => text.replace(/<(?=\/?(excerpt|document|question))/gi, '‹');
+
+export const cleanDocumentName = (name) => clean(name).replace(/["\r\n]/g, ' ');
+
+// items: [{ id: 'S1', excerpt }]
+export function formatExcerpts(items) {
+  return items.map(({ id, excerpt: e }) => `<excerpt id="${id}" page="${e.pageNumber}">\n${clean(e.chunkText)}\n</excerpt>`).join('\n');
+}
+
 export function buildQuestionPrompt(documentName, excerpts, question) {
-  // Stop document text from imitating the tags that separate the excerpts.
-  const clean = (text) => text.replace(/<(?=\/?(excerpt|document|question))/gi, '‹');
-  const blocks = excerpts.map((e, i) => `<excerpt id="S${i + 1}" page="${e.pageNumber}">\n${clean(e.chunkText)}\n</excerpt>`);
-  const name = clean(documentName).replace(/["\r\n]/g, ' ');
-  return `<document name="${name}">\n${blocks.join('\n')}\n</document>\n\n<question>\n${clean(question)}\n</question>`;
+  const blocks = formatExcerpts(excerpts.map((excerpt, i) => ({ id: `S${i + 1}`, excerpt })));
+  return `<document name="${cleanDocumentName(documentName)}">\n${blocks}\n</document>\n\n<question>\n${clean(question)}\n</question>`;
 }
 
 const MARKER = String.raw`\[S\d+(?:\s*,\s*S?\d+)*\]`;
@@ -97,7 +104,7 @@ export function resolveCitations(text, excerpts) {
 }
 
 // One reference per page, in page order.
-function toSourceReferences(document, cited) {
+export function toSourceReferences(document, cited) {
   const byPage = new Map();
   for (const { pageNumber, chunkText } of cited) {
     if (byPage.has(pageNumber)) continue;
@@ -112,15 +119,22 @@ function toSourceReferences(document, cited) {
   return [...byPage.values()].sort((a, b) => a.pageNumber - b.pageNumber);
 }
 
-export async function answerFromDocument({ documentId, userId, message, history = [] }) {
-  const document = await findOwnedDocument(documentId, userId);
+export function assertReady(document) {
   if (document.status !== DOCUMENT_STATUS.READY) {
     throw new ApiError(409, 'This document is not ready for questions yet.', { code: 'DOCUMENT_NOT_READY' });
   }
+}
+
+// Always searches, without letting the model decide. Nothing is stored.
+export async function answerFromDocument({ documentId, userId, message, history = [] }) {
+  const document = await findOwnedDocument(documentId, userId);
+  assertReady(document);
 
   const recent = trimHistory(history);
-  const excerpts = await retrieveExcerpts(document, message, recent);
-  if (excerpts.length === 0) throw await explainNoResults(document);
+  // A follow-up such as "and how much is it?" means little on its own, so also
+  // search with the previous question added to it.
+  const previous = recent.findLast((m) => m.role === 'user');
+  const excerpts = await findExcerpts(document, previous ? [message, `${previous.content}\n${message}`] : [message]);
 
   const result = await generateChat({
     messages: [

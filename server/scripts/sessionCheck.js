@@ -83,7 +83,7 @@ async function main() {
   r = await call('alice', 'POST', messagesPath, { content: 'And the rent amount?' });
   fake.finishReason = 'stop';
   check('Send: later questions keep the title', r.data.session.title === 'What written notice does termination require?');
-  check('Send: saved history is sent to the model', fake.chatRequests.at(-1).map((m) => m.role).join() === 'system,user,assistant,user' && fake.chatRequests.at(-1)[2].content === 'Thirty days (p. 2).');
+  check('Send: saved history is sent to the model', fake.chatRequests.at(-1).map((m) => m.role).join() === 'system,user,assistant,user,assistant,tool' && fake.chatRequests.at(-1)[2].content === 'Thirty days (p. 2).');
 
   r = await call('alice', 'GET', messagesPath);
   const all = r.data.messages;
