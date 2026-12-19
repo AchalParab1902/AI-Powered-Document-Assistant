@@ -33,7 +33,7 @@ export async function uploadDocument(req, res) {
     throw err;
   }
 
-  // Extract text in the background; the status moves to Ready or Failed.
+  // Extract text and create embeddings in the background; the status moves to Ready or Failed.
   enqueueDocument(document._id);
 
   sendSuccess(res, {

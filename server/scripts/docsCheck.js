@@ -2,6 +2,7 @@
 // Run with: npm run docs:check
 // Starts the app on a random free port, creates two temporary users (to prove
 // one cannot touch the other's files), and always deletes everything again.
+// Embeddings come from a fake local server, so no OpenAI key or cost is needed.
 import fs from 'node:fs';
 import app from '../src/app.js';
 import env from '../src/config/env.js';
@@ -10,6 +11,8 @@ import { Document, DocumentChunk, EMBEDDING_DIMENSIONS, User } from '../src/mode
 import { signToken } from '../src/services/authService.js';
 import { getStoredFilePath } from '../src/services/documentService.js';
 import { resumePendingDocuments, waitForIdle } from '../src/services/documentProcessor.js';
+import { EMBEDDING_BATCH_SIZE } from '../src/services/embeddingService.js';
+import { fingerprint, startFakeEmbeddings } from './lib/fakeEmbeddings.js';
 import { makeBrokenPdf, makeTestPdf } from './lib/makeTestPdf.js';
 
 let failures = 0;
@@ -22,6 +25,7 @@ const stamp = Date.now();
 const emails = [`docs-check-a-${stamp}@example.com`, `docs-check-b-${stamp}@example.com`];
 let server;
 let base;
+let fake;
 
 // A real one-page PDF with enough text to be processed successfully.
 const pdfBytes = (extra = '') => makeTestPdf([[`docs:check sample document ${extra}`, 'It has enough text to be extracted.']]);
@@ -47,6 +51,7 @@ async function call(method, path, token) {
 }
 
 async function main() {
+  fake = await startFakeEmbeddings(env);
   await connectDB();
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
@@ -226,6 +231,64 @@ async function main() {
   await waitForIdle();
   d = await Document.findById(orphan._id).lean();
   check('Extract: documents left in Processing are resumed on startup', resumed >= 1 && d?.status === 'Ready' && d.pageCount === 1);
+
+  // Chunks and embeddings
+  const chunksOf = (id) => DocumentChunk.find({ documentId: id }).select('+embedding').sort({ chunkIndex: 1 }).lean();
+  const filler = (page) => Array.from({ length: 40 }, (_, i) => `Page ${page} line ${i} has some words to fill the page with text.`);
+
+  fake.reset();
+  d = await processed(makeTestPdf([filler(1), [], ['Only line on page three.']]), 'chunks.pdf');
+  let chunks = await chunksOf(d._id);
+  check('Chunks: a long page is split, a short page gives one chunk', d.status === 'Ready' && chunks.filter((c) => c.pageNumber === 1).length > 1 && chunks.filter((c) => c.pageNumber === 3).length === 1, `${chunks.length} chunks`);
+  check('Chunks: page numbers match the text', chunks.every((c) => (c.pageNumber === 3 ? c.chunkText === 'Only line on page three.' : /Page 1 /.test(c.chunkText))));
+  check('Chunks: numbered in order and owned by the uploader', chunks.every((c, i) => c.chunkIndex === i && String(c.userId) === String(alice._id)));
+  check(`Embeddings: every chunk has ${EMBEDDING_DIMENSIONS} numbers`, chunks.every((c) => c.embedding.length === EMBEDDING_DIMENSIONS));
+  check('Embeddings: each chunk is stored with its own vector', chunks.every((c) => c.embedding[0] === fingerprint(c.chunkText)));
+  check('Embeddings: configured model and dimensions requested', fake.requests[0].model === env.openaiEmbeddingModel && fake.requests[0].dimensions === EMBEDDING_DIMENSIONS);
+
+  await Document.updateOne({ _id: d._id }, { status: 'Processing' });
+  await resumePendingDocuments();
+  await waitForIdle();
+  check('Chunks: processing a document again does not duplicate them', (await DocumentChunk.countDocuments({ documentId: d._id })) === chunks.length);
+
+  // Provider problems. The adapter logs them, which is expected here.
+  const realError = console.error;
+  console.error = () => {};
+  const bigPdf = makeTestPdf(Array.from({ length: EMBEDDING_BATCH_SIZE + 10 }, (_, i) => [`Page ${i + 1} of a longer document.`]));
+
+  fake.reset();
+  d = await processed(bigPdf, 'big.pdf');
+  check('Embeddings: large documents are sent in batches', d.status === 'Ready' && fake.requests.length === 2 && (await DocumentChunk.countDocuments({ documentId: d._id })) === EMBEDDING_BATCH_SIZE + 10);
+
+  fake.reset();
+  fake.failAfter = 1;
+  d = await processed(bigPdf, 'fails-half-way.pdf');
+  check('Embeddings: failing half-way gives Failed with a clear reason', d.status === 'Failed' && /^Could not prepare this document for AI answers\. .*usage limit/.test(d.errorMessage), d.errorMessage);
+  check('Embeddings: failing half-way leaves no partial chunks', (await DocumentChunk.countDocuments({ documentId: d._id })) === 0);
+
+  fake.reset();
+  fake.mode = 'short';
+  d = await processed(pdfBytes('short'), 'wrong-size.pdf');
+  check('Embeddings: vectors of the wrong size are refused', d.status === 'Failed' && (await DocumentChunk.countDocuments({ documentId: d._id })) === 0);
+
+  fake.reset();
+  const savedKey = env.openaiApiKey;
+  env.openaiApiKey = '';
+  d = await processed(pdfBytes('no key'), 'no-key.pdf');
+  env.openaiApiKey = savedKey;
+  check('Embeddings: without an API key the document becomes Failed', d.status === 'Failed' && /not available/.test(d.errorMessage), d.errorMessage);
+  console.error = realError;
+
+  // Delete while the provider is working on the embeddings.
+  fake.reset();
+  fake.onRequest = async () => {
+    fake.onRequest = null;
+    const doc = await Document.findOne({ userId: alice._id, originalName: 'deleted-midway.pdf' });
+    await call('DELETE', `/documents/${doc._id}`, aliceToken);
+    fake.deletedId = doc._id;
+  };
+  await processed(pdfBytes('midway'), 'deleted-midway.pdf');
+  check('Chunks: deleting a document during embedding leaves nothing behind', fake.deletedId && !(await Document.exists({ _id: fake.deletedId })) && (await DocumentChunk.countDocuments({ documentId: fake.deletedId })) === 0);
 }
 
 main()
@@ -247,6 +310,7 @@ main()
       console.error(`Cleanup skipped: ${err.message}`);
     }
     server?.close();
+    fake?.close();
     await disconnectDB();
     console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`);
     process.exit(failures === 0 ? 0 : 1);

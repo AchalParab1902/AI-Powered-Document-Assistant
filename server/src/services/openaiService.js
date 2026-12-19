@@ -11,7 +11,7 @@ import AiServiceError from './ai/AiServiceError.js';
 
 // OpenAI adapter. Everything OpenAI-specific lives here; the rest of the app
 // uses services/aiService.js, so another provider (e.g. Claude) can be added
-// by writing a second adapter with the same generateChat() shape.
+// by writing a second adapter with the same functions.
 
 // Turns an OpenAI SDK error into an AiServiceError and logs the real cause
 // on the server (status, code, request id). The API key is never logged.
@@ -41,7 +41,7 @@ export function toAiServiceError(err) {
   return new AiServiceError('PROVIDER_ERROR', { cause: err });
 }
 
-export function createOpenAiProvider({ apiKey, model, baseURL, timeoutMs, maxRetries }) {
+export function createOpenAiProvider({ apiKey, model, embeddingModel, embeddingDimensions, baseURL, timeoutMs, maxRetries }) {
   // The SDK retries rate limits, timeouts and 5xx errors itself, with backoff.
   const client = new OpenAI({ apiKey, baseURL, timeout: timeoutMs, maxRetries });
 
@@ -84,6 +84,29 @@ export function createOpenAiProvider({ apiKey, model, baseURL, timeoutMs, maxRet
           outputTokens: completion.usage?.completion_tokens ?? null,
         },
       };
+    },
+
+    // Returns one vector per text, in the same order as `texts`.
+    async generateEmbeddings(texts) {
+      let response;
+      try {
+        response = await client.embeddings.create({
+          model: embeddingModel,
+          input: texts,
+          dimensions: embeddingDimensions,
+          encoding_format: 'float',
+        });
+      } catch (err) {
+        throw toAiServiceError(err);
+      }
+
+      const vectors = new Array(texts.length).fill(null);
+      for (const item of response.data ?? []) vectors[item.index] = item.embedding;
+      if (vectors.length !== texts.length || vectors.some((v) => v?.length !== embeddingDimensions)) {
+        console.error(`OpenAI returned unusable embeddings for ${texts.length} text(s)`);
+        throw new AiServiceError('PROVIDER_ERROR');
+      }
+      return vectors;
     },
   };
 }

@@ -25,6 +25,8 @@ const env = {
   // answer 503 "not configured". The key never leaves the server.
   openaiApiKey: process.env.OPENAI_API_KEY?.trim() || '',
   openaiChatModel: process.env.OPENAI_CHAT_MODEL || 'gpt-4o-mini',
+  // Must support 1536 dimensions. After changing it, all documents need new embeddings.
+  openaiEmbeddingModel: process.env.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small',
   // Only for OpenAI-compatible endpoints (e.g. Azure OpenAI) or tests.
   openaiBaseUrl: process.env.OPENAI_BASE_URL || undefined,
   aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS) || 30_000,

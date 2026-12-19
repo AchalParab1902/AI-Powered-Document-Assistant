@@ -11,6 +11,8 @@
     "db:check": "node scripts/dbCheck.js",
     "auth:check": "node scripts/authCheck.js",
     "docs:check": "node scripts/docsCheck.js",
+    "docs:reindex": "node scripts/reindexDocuments.js",
+    "chunk:check": "node scripts/chunkCheck.js",
     "pdf:check": "node scripts/pdfCheck.js",
     "ai:check": "node scripts/aiCheck.js",
     "chat:check": "node scripts/chatCheck.js",
