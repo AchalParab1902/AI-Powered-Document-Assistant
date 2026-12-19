@@ -40,6 +40,7 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run docs:check` | Run 42 end-to-end document checks: upload validation, ownership, pagination, stats, delete, text extraction and resume after restart (temporary users and files, always deleted) |
 | `npm run pdf:check` | Run 11 text-extraction checks on PDFs generated in memory. Needs no database or `.env` values beyond the required ones |
 | `npm run ai:check` | Run 36 AI checks against a fake OpenAI server: replies, error mapping, retries, timeouts, the `/api/ai` routes, rate limiting, and that the key never reaches logs. Uses no real key and costs nothing |
+| `npm run chat:check` | Run 20 checks on `/api/chat/simple` against a fake OpenAI server: conversation order, input validation, history limits, errors and rate limiting (temporary users, always deleted) |
 | `npm run ai:ping` | Send one short prompt to the real OpenAI API with your `OPENAI_API_KEY` and print the reply, model, tokens and time (costs a fraction of a cent) |
 
 ## Authentication
@@ -130,6 +131,19 @@ Provider errors become clear messages with a code in `error.details.code`:
 | `BLOCKED` | 422 | Reply withheld by the content filter |
 | `PROVIDER_ERROR` | 502 | Anything else (details logged on the server, never the key) |
 
+## Chat
+
+| Method | Endpoint | Body | Success |
+|---|---|---|---|
+| `POST` | `/api/chat/simple` | `{ message, history? }` | `200` `{ reply, model, finishReason, usage }` |
+
+Needs a Bearer token and allows 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
+
+- **General chat only.** The model gets no document content yet, and the system prompt tells it to say so rather than guess. Phase 12 adds answers from documents.
+- **Nothing is stored.** The client sends earlier messages as `history`: `[{ role: "user" | "assistant", content }]`, oldest first. Phase 13 replaces this with saved sessions.
+- **Limits:** `message` is at most 4000 characters. Only the newest 10 history messages, up to 20,000 characters in total, are sent to the model. `system` messages from the client are rejected with `400`.
+- `finishReason: "length"` means the reply was cut off at the output limit.
+
 ## Folder structure
 
 ```
@@ -141,7 +155,7 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, documentProcessor, aiService + openaiService (ai/AiServiceError); later vector search
+├── services/          # Business logic: authService, documentService, pdfService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService; later vector search
 ├── models/            # Mongoose schemas (import from models/index.js)
 ├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit (rateLimitPerUser)
 └── utils/             # ApiError, response helpers, input validators
@@ -151,6 +165,7 @@ scripts/
 ├── docsCheck.js       # npm run docs:check
 ├── pdfCheck.js        # npm run pdf:check
 ├── aiCheck.js         # npm run ai:check (fake OpenAI server)
+├── chatCheck.js       # npm run chat:check (fake OpenAI server)
 ├── aiPing.js          # npm run ai:ping (real OpenAI call)
 └── lib/makeTestPdf.js # builds small test PDFs in memory
 ```
