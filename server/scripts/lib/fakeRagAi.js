@@ -61,7 +61,7 @@ export async function startFakeRagAi(env) {
     });
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  Object.assign(env, { openaiApiKey: 'sk-test-rag-not-a-real-key', openaiBaseUrl: `http://127.0.0.1:${server.address().port}/v1`, aiMaxRetries: 0 });
+  Object.assign(env, { aiProvider: 'openai', openaiApiKey: 'sk-test-rag-not-a-real-key', openaiBaseUrl: `http://127.0.0.1:${server.address().port}/v1`, aiMaxRetries: 0 });
   fake.close = () => server.close();
   return fake;
 }

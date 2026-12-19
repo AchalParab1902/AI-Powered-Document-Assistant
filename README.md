@@ -21,18 +21,21 @@ Upload PDF documents and ask questions about them in plain language. Answers com
 | Frontend | React 19, Vite, Tailwind CSS |
 | Backend | Node.js, Express 5 |
 | Database and search | MongoDB Atlas with Vector Search |
-| AI | OpenAI (`gpt-4o-mini`, `text-embedding-3-small`) |
+| AI | Google Gemini (`gemini-3.5-flash-lite`, `gemini-embedding-001`) or OpenAI (`gpt-4o-mini`, `text-embedding-3-small`) |
 
 ## Run it locally
 
-You need Node.js 22.13 or newer, a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster and an [OpenAI API key](https://platform.openai.com/api-keys) with credit.
+You need Node.js 22.13 or newer, a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster and one AI key:
+
+- **Google Gemini**: [create a key](https://aistudio.google.com/apikey). It has a free tier with limits per minute and per day. Google may use free-tier content to improve its products, so do not upload private documents with a free key.
+- **OpenAI**: [create a key](https://platform.openai.com/api-keys). Needs credit.
 
 ```bash
 # Backend
 cd server
 npm install
-cp .env.example .env     # then fill in MONGODB_URI, JWT_SECRET and OPENAI_API_KEY
-npm run ai:ping          # checks the OpenAI key
+cp .env.example .env     # then fill in MONGODB_URI, JWT_SECRET and one AI key
+npm run ai:ping          # checks the AI key
 npm run dev              # http://localhost:5000
 
 # Frontend, in a second terminal
@@ -50,7 +53,7 @@ cd client && npm run build
 cd ../server && npm test
 ```
 
-This runs all check scripts against your Atlas database with temporary users and a fake OpenAI server, so it costs nothing. `npm run ai:ping` tests the real AI model.
+This runs all check scripts against your Atlas database with temporary users and fake AI servers, so it costs nothing. `npm run ai:ping` tests the real AI model.
 
 ## Deploy it
 
@@ -72,4 +75,4 @@ Follow the [Deployment Guide](DOC/08-Deployment-Guide.md). One server runs the A
 - Answers are based on a few passages, so a summary of a long document is incomplete.
 - Each conversation is about one document.
 
-Document passages and questions are sent to OpenAI to create embeddings and answers.
+Document passages and questions are sent to the AI provider you choose to create embeddings and answers.

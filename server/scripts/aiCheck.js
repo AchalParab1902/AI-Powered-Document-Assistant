@@ -74,6 +74,7 @@ await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve));
 const fakeUrl = `http://127.0.0.1:${fake.address().port}/v1`;
 
 // Configure before the app is imported: config/env.js reads these once.
+process.env.AI_PROVIDER = 'openai';
 process.env.OPENAI_API_KEY = FAKE_KEY;
 process.env.OPENAI_BASE_URL = fakeUrl;
 process.env.OPENAI_CHAT_MODEL = 'gpt-4o-mini';

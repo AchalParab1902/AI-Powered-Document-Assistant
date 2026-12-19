@@ -78,7 +78,7 @@ async function main() {
   unitChecks();
 
   await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve));
-  Object.assign(env, { openaiApiKey: 'sk-test-tools-not-a-real-key', openaiBaseUrl: `http://127.0.0.1:${fake.address().port}/v1`, aiMaxRetries: 0 });
+  Object.assign(env, { aiProvider: 'openai', openaiApiKey: 'sk-test-tools-not-a-real-key', openaiBaseUrl: `http://127.0.0.1:${fake.address().port}/v1`, aiMaxRetries: 0 });
   await connectDB();
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));

@@ -2,7 +2,7 @@ import app from './app.js';
 import env from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { resumePendingDocuments } from './services/documentProcessor.js';
-import { isAiConfigured } from './services/aiService.js';
+import { describeAi, isAiConfigured } from './services/aiService.js';
 import { ensureVectorIndex } from './services/vectorService.js';
 
 async function start() {
@@ -21,10 +21,11 @@ async function start() {
       .catch((err) => console.warn(`Could not check the vector search index: ${err.message}`));
   }
 
+  const ai = describeAi();
   if (isAiConfigured()) {
-    console.log(`AI: OpenAI, model ${env.openaiChatModel}`);
+    console.log(`AI: ${ai.label}, model ${ai.model}`);
   } else {
-    console.warn('AI: OPENAI_API_KEY is not set, so AI features are switched off. See server/.env.example.');
+    console.warn('AI: no API key is set, so AI features are switched off. See server/.env.example.');
   }
 
   const server = app.listen(env.port, () => {

@@ -10,8 +10,8 @@ import OpenAI, {
 import AiServiceError from './ai/AiServiceError.js';
 
 // OpenAI adapter. Everything OpenAI-specific lives here; the rest of the app
-// uses services/aiService.js, so another provider (e.g. Claude) can be added
-// by writing a second adapter with the same functions.
+// uses services/aiService.js, so each provider is one adapter with the same
+// functions (see also geminiService.js).
 
 // Turns an OpenAI SDK error into an AiServiceError and logs the real cause
 // on the server (status, code, request id). The API key is never logged.
@@ -111,7 +111,8 @@ export function createOpenAiProvider({ apiKey, model, embeddingModel, embeddingD
       };
     },
 
-    // Returns one vector per text, in the same order as `texts`.
+    // Returns one vector per text, in the same order as `texts`. OpenAI has no
+    // use for the `purpose` that aiService.js passes along.
     async generateEmbeddings(texts) {
       let response;
       try {

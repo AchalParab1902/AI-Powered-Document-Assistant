@@ -13,7 +13,7 @@ cp .env.example .env   # then fill in MONGODB_URI and JWT_SECRET
 npm run vector:index   # creates the Atlas Vector Search index (first time only)
 npm run db:check       # checks the Atlas connection, indexes and models
 npm run auth:check     # checks register / login / me end to end
-npm run ai:ping        # optional: one real OpenAI call to test OPENAI_API_KEY
+npm run ai:ping        # optional: a few real requests to test your AI key
 npm run dev            # starts with nodemon on http://localhost:5000
 ```
 
@@ -41,17 +41,18 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run db:check` | Ping Atlas, build indexes, test model validation, and save then delete a temporary user |
 | `npm run auth:check` | Run 21 end-to-end auth checks on a random port (temporary user, always deleted) |
 | `npm run docs:check` | Run 55 end-to-end document checks: upload validation, ownership, pagination, stats, delete, text extraction, chunks, embeddings and resume after restart. Uses a fake OpenAI server (temporary users and files, always deleted) |
-| `npm run docs:reindex` | Create embeddings for documents that have none: uploaded before Phase 11, or failed because the AI service was unavailable. Uses the real OpenAI API (small cost) |
+| `npm run docs:reindex` | Create embeddings for documents that have none: uploaded before Phase 11, or failed because the AI service was unavailable. Uses the real AI provider. With `-- --all` it prepares every document again, which is needed after changing the provider or embedding model |
 | `npm run chunk:check` | Run 14 checks on how text is split into chunks. Needs no database or `.env` |
 | `npm run pdf:check` | Run 11 text-extraction checks on PDFs generated in memory. Needs no database or `.env` values beyond the required ones |
 | `npm run ai:check` | Run 36 AI checks against a fake OpenAI server: replies, error mapping, retries, timeouts, the `/api/ai` routes, rate limiting, and that the key never reaches logs. Uses no real key and costs nothing |
+| `npm run gemini:check` | Run 42 checks on the Gemini adapter against a fake Gemini server: format conversion, function calling, embeddings, errors, retries and waiting for rate limits. Needs no database |
 | `npm run chat:check` | Run 20 checks on `/api/chat/simple` against a fake OpenAI server: conversation order, input validation, history limits, errors and rate limiting (temporary users, always deleted) |
 | `npm run rag:check` | Run 24 checks on question answering with real Atlas Vector Search and a fake OpenAI server: retrieval, citations, user isolation, follow-ups and errors (temporary users, always deleted) |
 | `npm run session:check` | Run 36 checks on saved conversations with real Atlas Vector Search and a fake OpenAI server: saving, reloading, pagination, user isolation and deletes (temporary users, always deleted) |
 | `npm run tools:check` | Run 27 checks on function calling with a fake OpenAI server: results, argument validation, user isolation and limits (temporary users, always deleted) |
 | `npm run agent:check` | Run 26 checks on the agent with real Atlas Vector Search and a fake OpenAI server: every route through it, citations, saving, user isolation and limits (temporary users, always deleted) |
 | `npm run vector:index` | Create the Atlas Vector Search index if it is missing and wait until it is ready |
-| `npm run ai:ping` | Test your `OPENAI_API_KEY` with a few small requests to the real OpenAI API: a reply, an embedding, and whether the agent picks the right tool for five sample questions (costs a fraction of a cent) |
+| `npm run ai:ping` | Test your AI key with a few small requests to the real provider: a reply, an embedding, and whether the agent picks the right tool for five sample questions (free with Gemini's free tier, a fraction of a cent with OpenAI) |
 
 ## Authentication
 
@@ -110,7 +111,7 @@ After an upload is saved, the API responds straight away and the PDF is processe
 
 1. `services/pdfService.js` reads the text of every page with [`pdfjs-dist`](https://github.com/mozilla/pdf.js), keeping page numbers for later citations.
 2. `services/chunkingService.js` splits each page into chunks of at most 800 characters, with up to 100 characters of overlap, cutting at a paragraph, sentence, line or word. A chunk never spans two pages, so it can always be cited.
-3. `services/embeddingService.js` sends the chunks to OpenAI in batches of 64 and saves each one with its 1536-number embedding in `DocumentChunks`.
+3. `services/embeddingService.js` sends the chunks to the AI provider in batches of 64, waiting when its limit per minute is reached, and saves each one with its 1536-number embedding in `DocumentChunks`.
 4. Success: `status: "Ready"` and `pageCount` are saved. Problem: `status: "Failed"` and a message the user can act on in `errorMessage`:
 
 | Problem | `errorMessage` |
@@ -125,18 +126,24 @@ After an upload is saved, the API responds straight away and the PDF is processe
 
 - **Restarts:** on startup the server re-queues any document still in `Processing`, so uploads interrupted by a restart are not stuck.
 - **Deletes during processing** are safe: a status update only applies while the document is still `Processing`.
-- **`OPENAI_API_KEY` is required for uploads to become `Ready`.** Without it they end as `Failed`. After fixing the key, run `npm run docs:reindex` instead of uploading again.
+- **An AI key is required for uploads to become `Ready`.** Without it they end as `Failed`. After fixing the key, run `npm run docs:reindex` instead of uploading again.
 - **Failures leave no partial data:** chunks saved before the problem are removed. Processing a document again replaces its chunks.
 - The frontend refreshes the list every 2.5 seconds while anything is `Processing`.
 
-## AI (OpenAI)
+## AI (Gemini or OpenAI)
 
-The AI layer is provider-neutral: the rest of the app calls `services/aiService.js` (`generateChat`, `generateEmbeddings`, `isAiConfigured`, `getAiStatus`), which uses the OpenAI adapter in `services/openaiService.js`. Another provider, such as Claude, can be added later without touching callers.
+The AI layer is provider-neutral: the rest of the app calls `services/aiService.js` (`generateChat`, `generateEmbeddings`, `isAiConfigured`, `getAiStatus`), which uses the adapter in `services/geminiService.js` or `services/openaiService.js`. Another provider, such as Claude, can be added later without touching callers.
+
+Set one key. **Vectors from different providers cannot be mixed**, so after switching, run `npm run docs:reindex -- --all`; until then, answers about existing documents are wrong.
+
+Gemini's free tier has limits per minute and per day, which you can see at [AI Studio](https://aistudio.google.com/rate-limit). A long PDF can therefore stay in `Processing` for several minutes. Google may use free-tier content to improve its products.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `OPENAI_API_KEY` | (none) | Server-side only, never sent to the browser. Without it the server still starts, and AI requests return `503` |
-| `OPENAI_CHAT_MODEL` | `gpt-4o-mini` | Chat model |
+| `GEMINI_API_KEY`, `OPENAI_API_KEY` | (none) | Server-side only, never sent to the browser. Without a key the server still starts, and AI requests return `503` |
+| `AI_PROVIDER` | the one with a key | `gemini` or `openai`. Only needed if both keys are set; OpenAI is used otherwise |
+| `GEMINI_CHAT_MODEL` | `gemini-3.5-flash-lite` | Gemini chat model. Embeddings always use `gemini-embedding-001` |
+| `OPENAI_CHAT_MODEL` | `gpt-4o-mini` | OpenAI chat model |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Turns text into vectors. Must support 1536 dimensions. Vectors from different models cannot be mixed |
 | `AI_TIMEOUT_MS` | `30000` | Time limit per request attempt |
 | `AI_MAX_RETRIES` | `2` | Automatic retries for timeouts, rate limits and server errors |
@@ -152,13 +159,13 @@ Provider errors become clear messages with a code in `error.details.code`:
 
 | Code | Status | When |
 |---|---|---|
-| `NOT_CONFIGURED` | 503 | No `OPENAI_API_KEY` |
-| `AUTH_FAILED` | 502 | Key rejected by OpenAI. Deliberately not 401, so users are not logged out |
-| `QUOTA_EXCEEDED` | 503 | Account out of credit |
-| `RATE_LIMITED` | 429 | Too many requests (`retryAfterSeconds` when known) |
+| `NOT_CONFIGURED` | 503 | No AI key |
+| `AUTH_FAILED` | 502 | Key rejected by the provider. Deliberately not 401, so users are not logged out |
+| `QUOTA_EXCEEDED` | 503 | Account out of credit, or daily free limit used up |
+| `RATE_LIMITED` | 429 | Too many requests (`retryAfterSeconds` when known), or Gemini is overloaded |
 | `TIMEOUT` | 504 | No answer within `AI_TIMEOUT_MS` |
-| `UNREACHABLE` | 503 | OpenAI could not be reached |
-| `MODEL_UNAVAILABLE` | 502 | `OPENAI_CHAT_MODEL` not available to this key |
+| `UNREACHABLE` | 503 | The provider could not be reached |
+| `MODEL_UNAVAILABLE` | 502 | The configured model is not available to this key |
 | `INPUT_TOO_LONG` | 400 | Prompt exceeds the model's context |
 | `BLOCKED` | 422 | Reply withheld by the content filter |
 | `PROVIDER_ERROR` | 502 | Anything else (details logged on the server, never the key) |
@@ -256,7 +263,7 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService, agentService, sessionService, toolService, ragService, vectorService
+├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + geminiService and openaiService (ai/AiServiceError), chatService, agentService, sessionService, toolService, ragService, vectorService
 ├── models/            # Mongoose schemas (import from models/index.js)
 ├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit
 └── utils/             # ApiError, response helpers, input validators, pagination, aiTools (functions the AI may call)
@@ -268,6 +275,7 @@ scripts/
 ├── chunkCheck.js      # npm run chunk:check
 ├── pdfCheck.js        # npm run pdf:check
 ├── aiCheck.js         # npm run ai:check (fake OpenAI server)
+├── geminiCheck.js     # npm run gemini:check (fake Gemini server)
 ├── vectorIndex.js     # npm run vector:index
 ├── ragCheck.js        # npm run rag:check
 ├── agentCheck.js      # npm run agent:check
@@ -276,7 +284,7 @@ scripts/
 ├── chatCheck.js       # npm run chat:check (fake OpenAI server)
 ├── releaseCheck.js    # npm run release:check
 ├── runAllChecks.js    # npm test
-├── aiPing.js          # npm run ai:ping (real OpenAI call)
+├── aiPing.js          # npm run ai:ping (real AI requests)
 └── lib/               # fakeEmbeddings.js: fake OpenAI embeddings; fakeRagAi.js: fake OpenAI for checks with real vector search; makeTestPdf.js: builds small test PDFs in memory
 ```
 

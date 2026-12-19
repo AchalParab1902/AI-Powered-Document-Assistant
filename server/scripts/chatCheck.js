@@ -36,6 +36,7 @@ const fake = http.createServer((req, res) => {
 await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve));
 
 // Configure before the app is imported: config/env.js reads these once.
+process.env.AI_PROVIDER = 'openai';
 process.env.OPENAI_API_KEY = 'sk-test-chat-check-not-a-real-key';
 process.env.OPENAI_BASE_URL = `http://127.0.0.1:${fake.address().port}/v1`;
 process.env.AI_MAX_RETRIES = '0';

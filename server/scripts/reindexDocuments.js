@@ -1,13 +1,15 @@
 // Prepares documents that have no embeddings yet: those uploaded before
 // Phase 11, and those that failed because the AI service was unavailable.
-// Uses the real OpenAI key (small cost). Run with: npm run docs:reindex
+// Uses the real AI key. Run with: npm run docs:reindex
+// After changing the AI provider or embedding model, prepare every document
+// again with: npm run docs:reindex -- --all
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { Document, DocumentChunk, DOCUMENT_STATUS } from '../src/models/index.js';
 import { isAiConfigured } from '../src/services/aiService.js';
 import { AI_FAILURE_PREFIX, enqueueDocument, waitForIdle } from '../src/services/documentProcessor.js';
 
 if (!isAiConfigured()) {
-  console.log('OPENAI_API_KEY is not set in server/.env, so embeddings cannot be created. Nothing was changed.');
+  console.log('No AI key is set in server/.env, so embeddings cannot be created. Nothing was changed.');
   process.exit(1);
 }
 
@@ -15,9 +17,10 @@ let exitCode = 0;
 try {
   await connectDB();
   const withChunks = await DocumentChunk.distinct('documentId');
+  const ready = process.argv.includes('--all') ? {} : { _id: { $nin: withChunks } };
   const targets = await Document.find({
     $or: [
-      { status: DOCUMENT_STATUS.READY, _id: { $nin: withChunks } },
+      { status: DOCUMENT_STATUS.READY, ...ready },
       { status: DOCUMENT_STATUS.FAILED, errorMessage: { $regex: `^${AI_FAILURE_PREFIX}` } },
     ],
   }).select('_id originalName');

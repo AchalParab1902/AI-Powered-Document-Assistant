@@ -1,17 +1,18 @@
 // Sends a few tiny requests to the real AI provider using the key in .env, to
 // confirm the key, models, function calling and network all work. Costs a few tokens.
 // Run with: npm run ai:ping
-import env from '../src/config/env.js';
-import { generateChat, generateEmbeddings, isAiConfigured } from '../src/services/aiService.js';
+import { generateChat, generateEmbeddings, describeAi, isAiConfigured } from '../src/services/aiService.js';
 import { AGENT_TOOLS, buildAgentPrompt } from '../src/services/agentService.js';
 
+const ai = describeAi();
 if (!isAiConfigured()) {
-  console.log('OPENAI_API_KEY is not set in server/.env, so there is nothing to test.');
-  console.log('Add a key from https://platform.openai.com/api-keys and run this again.');
+  console.log('No AI key is set in server/.env, so there is nothing to test. Add one of these and run this again:');
+  console.log('  GEMINI_API_KEY, free to start: https://aistudio.google.com/apikey');
+  console.log('  OPENAI_API_KEY, paid: https://platform.openai.com/api-keys');
   process.exit(1);
 }
 
-console.log(`Sending a test prompt to OpenAI (model ${env.openaiChatModel})...`);
+console.log(`Sending a test prompt to ${ai.label} (model ${ai.model})...`);
 const started = Date.now();
 
 try {
@@ -25,7 +26,7 @@ try {
   console.log(`Time:    ${Date.now() - started} ms`);
 
   const [vector] = await generateEmbeddings(['Hello']);
-  console.log(`Embedding: ${vector.length} numbers (model ${env.openaiEmbeddingModel})`);
+  console.log(`Embedding: ${vector.length} numbers (model ${ai.embeddingModel})`);
 
   // Does the agent pick the right tool? Nothing is run and no database is needed.
   const questions = [
@@ -53,9 +54,10 @@ try {
 } catch (err) {
   console.log(`\nFailed: ${err.code ?? err.name}: ${err.message}`);
   const hints = {
-    AUTH_FAILED: 'Check that OPENAI_API_KEY is correct and has not been revoked.',
-    QUOTA_EXCEEDED: 'Add credit or check the billing settings of your OpenAI account.',
-    MODEL_UNAVAILABLE: `Your account needs access to both "${env.openaiChatModel}" (OPENAI_CHAT_MODEL) and "${env.openaiEmbeddingModel}" (OPENAI_EMBEDDING_MODEL).`,
+    AUTH_FAILED: `Check that ${ai.keyName} is correct and has not been revoked (${ai.keyUrl}). A new key may need a minute before it works.`,
+    QUOTA_EXCEEDED: `Your ${ai.label} account has reached its limit. OpenAI: add credit. Gemini free tier: wait until tomorrow.`,
+    MODEL_UNAVAILABLE: `Your account needs access to both "${ai.model}" and "${ai.embeddingModel}". The models can be changed in server/.env.`,
+    RATE_LIMITED: 'Too many requests at once. Wait a minute and try again.',
     UNREACHABLE: 'Check your internet connection, proxy or firewall.',
     TIMEOUT: 'Try again, or raise AI_TIMEOUT_MS.',
   };

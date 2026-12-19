@@ -24,5 +24,6 @@ services:
       # Secrets: Render asks for these values. Never write them in this file.
       - key: MONGODB_URI
         sync: false
+      # To use Google Gemini, change this to GEMINI_API_KEY.
       - key: OPENAI_API_KEY
         sync: false
