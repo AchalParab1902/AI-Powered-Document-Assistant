@@ -46,8 +46,9 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run chat:check` | Run 20 checks on `/api/chat/simple` against a fake OpenAI server: conversation order, input validation, history limits, errors and rate limiting (temporary users, always deleted) |
 | `npm run rag:check` | Run 24 checks on question answering with real Atlas Vector Search and a fake OpenAI server: retrieval, citations, user isolation, follow-ups and errors (temporary users, always deleted) |
 | `npm run session:check` | Run 36 checks on saved conversations with real Atlas Vector Search and a fake OpenAI server: saving, reloading, pagination, user isolation and deletes (temporary users, always deleted) |
+| `npm run tools:check` | Run 27 checks on function calling with a fake OpenAI server: results, argument validation, user isolation and limits (temporary users, always deleted) |
 | `npm run vector:index` | Create the Atlas Vector Search index if it is missing and wait until it is ready |
-| `npm run ai:ping` | Send one short prompt and one embedding request to the real OpenAI API with your `OPENAI_API_KEY` and print the reply, model, tokens and time (costs a fraction of a cent) |
+| `npm run ai:ping` | Test your `OPENAI_API_KEY` with a few small requests to the real OpenAI API: a reply, an embedding, and whether the model picks the right function (costs a fraction of a cent) |
 
 ## Authentication
 
@@ -154,11 +155,11 @@ Provider errors become clear messages with a code in `error.details.code`:
 | `POST` | `/api/chat/sessions/:sessionId/messages` | `{ content }` | `200` `{ session, userMessage, assistantMessage }` |
 | `DELETE` | `/api/chat/sessions/:sessionId` | | `200`, removes the conversation and its messages |
 | `POST` | `/api/chat/documents/:documentId` | `{ message, history? }` | `200` `{ reply, sourceReferences, model, finishReason, usage }` |
-| `POST` | `/api/chat/simple` | `{ message, history? }` | `200` `{ reply, model, finishReason, usage }` |
+| `POST` | `/api/chat/simple` | `{ message, history? }` | `200` `{ reply, toolsUsed, model, finishReason, usage }` |
 
 All need a Bearer token. The three routes that call the AI together allow 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
 
-- **`/simple` is general chat.** The model gets no document content, and the system prompt tells it to say so rather than guess. The app itself uses saved conversations.
+- **`/simple` is general chat** that can also look up which documents the user has (see Function calling). It gets no document content, and the system prompt tells it to say so rather than guess. The app itself uses saved conversations.
 - **`/simple` and `/documents/:documentId` store nothing.** The client sends earlier messages as `history`: `[{ role: "user" | "assistant", content }]`, oldest first.
 - **Limits:** `message` is at most 4000 characters. Only the newest 10 history messages, up to 20,000 characters in total, are sent to the model. `system` messages from the client are rejected with `400`.
 - `finishReason: "length"` means the reply was cut off at the output limit.
@@ -172,6 +173,20 @@ All need a Bearer token. The three routes that call the AI together allow 30 mes
 - **Session shape:** `{ id, title, document, relatedDocumentIds, createdAt, updatedAt }`.
 - **Deleted documents:** conversations about them are kept, including the passages they quote, with `document: null`. New questions return `409` `DOCUMENT_DELETED`.
 - **Ownership:** another user's conversation returns `404`, the same as a missing one.
+
+### Function calling
+
+In `/api/chat/simple` the model can ask the server for facts about the user's account. For "How many documents have I uploaded?" it requests `getUserDocumentCount`, the server runs it, and the model writes the answer from the result. `toolsUsed` in the response lists the functions that ran.
+
+| Function | Arguments | Returns |
+|---|---|---|
+| `getUserDocumentCount` | | Total and number per status |
+| `getUserDocumentList` | `status`, `limit` (1 to 20), both may be `null` | Name, status, pages, size and upload date, newest first, and the total |
+
+- **Definitions** are in `utils/aiTools.js`, the code that runs them in `services/toolService.js`.
+- **Safety:** only these functions can run, and they only read. Arguments are checked like any other untrusted input. The user always comes from the login, and a call that contains a user id is refused.
+- **Limits:** at most 3 rounds of 4 calls, then the model must answer. A chat message can therefore take up to 4 AI requests; `usage` adds them up.
+- **Adding a function:** define it in `AI_TOOLS`, validate its arguments in `parseToolArguments`, and add a handler.
 
 ### Answers from documents (RAG)
 
@@ -203,10 +218,10 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService, sessionService, ragService, vectorService
+├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService, sessionService, toolService, ragService, vectorService
 ├── models/            # Mongoose schemas (import from models/index.js)
 ├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit (rateLimitPerUser)
-└── utils/             # ApiError, response helpers, input validators, pagination
+└── utils/             # ApiError, response helpers, input validators, pagination, aiTools (functions the AI may call)
 scripts/
 ├── dbCheck.js         # npm run db:check
 ├── authCheck.js       # npm run auth:check
@@ -217,6 +232,7 @@ scripts/
 ├── aiCheck.js         # npm run ai:check (fake OpenAI server)
 ├── vectorIndex.js     # npm run vector:index
 ├── ragCheck.js        # npm run rag:check
+├── toolsCheck.js      # npm run tools:check
 ├── sessionCheck.js    # npm run session:check
 ├── chatCheck.js       # npm run chat:check (fake OpenAI server)
 ├── aiPing.js          # npm run ai:ping (real OpenAI call)

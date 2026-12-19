@@ -15,11 +15,17 @@ function readChatInput(body) {
 
 // POST /api/chat/simple  { message, history?: [{ role, content }] }
 export async function sendSimpleMessage(req, res) {
-  const result = await simpleChat(readChatInput(req.body));
+  const result = await simpleChat({ ...readChatInput(req.body), userId: req.user._id });
 
   sendSuccess(res, {
     message: 'AI response generated',
-    data: { reply: result.text, model: result.model, finishReason: result.finishReason, usage: result.usage },
+    data: {
+      reply: result.text,
+      toolsUsed: result.toolsUsed,
+      model: result.model,
+      finishReason: result.finishReason,
+      usage: result.usage,
+    },
   });
 }
 
