@@ -15,7 +15,7 @@ const SUGGESTIONS = [
   'What is the main purpose of this document?',
   'What are the key dates and deadlines?',
   'Which people or organisations are mentioned?',
-  'Are there any costs, fees or penalties?',
+  'How many documents have I uploaded?',
 ];
 
 function TypingIndicator() {
@@ -186,7 +186,7 @@ export default function ChatWindow({ documentId, sessionId, initial, onSaved, di
               </span>
               <h2 className="mt-4 text-lg font-semibold text-ink-900">Ask about this document</h2>
               <p className="mt-1.5 text-sm text-ink-500 max-w-md mx-auto">
-                Answers come only from the document's content and show the pages they are based on.
+                Answers from the document show the pages they are based on. You can also ask about your uploaded documents.
               </p>
               {!disabled && (
                 <div className="mt-8 grid sm:grid-cols-2 gap-2.5 text-left">
@@ -230,7 +230,7 @@ export default function ChatWindow({ documentId, sessionId, initial, onSaved, di
           onSend={send}
           disabled={disabled}
           busy={thinking}
-          placeholder={disabled ? 'Questions are unavailable' : 'Ask a question about this document…'}
+          placeholder={disabled ? 'Questions are unavailable' : 'Ask about this document or your uploads…'}
         />
         <p className="mt-2 text-center text-[11px] text-ink-400">
           <span className="hidden sm:inline">Enter to send · Shift + Enter for a new line · </span>

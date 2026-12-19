@@ -32,3 +32,11 @@ export function rateLimitPerUser({ max, windowMs, message = 'Too many requests. 
     next();
   };
 }
+
+// For every route where a user chats with the AI. Each message costs money, so
+// a user gets at most 30 per 10 minutes, counted over all of these routes.
+export const chatLimit = rateLimitPerUser({
+  max: 30,
+  windowMs: 10 * 60_000,
+  message: 'You are sending messages too quickly. Please wait a few minutes.',
+});

@@ -51,6 +51,13 @@ const chatMessageSchema = new mongoose.Schema(
       type: [sourceReferenceSchema],
       default: [],
     },
+    // Functions the AI used for an answer (utils/aiTools.js). Empty means it is
+    // based on neither the document nor the account. Missing on questions and
+    // on answers from before Phase 15.
+    toolsUsed: {
+      type: [String],
+      default: undefined,
+    },
     // The answer was cut off at the output limit.
     truncated: {
       type: Boolean,
@@ -62,7 +69,7 @@ const chatMessageSchema = new mongoose.Schema(
     timestamps: { createdAt: true, updatedAt: false },
     toJSON: {
       // Shape sent to clients: { id, sessionId, role, content, sourceReferences,
-      // truncated, createdAt }.
+      // toolsUsed?, truncated, createdAt }.
       transform: (doc, ret) => {
         ret.id = String(ret._id);
         delete ret._id;

@@ -47,8 +47,9 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run rag:check` | Run 24 checks on question answering with real Atlas Vector Search and a fake OpenAI server: retrieval, citations, user isolation, follow-ups and errors (temporary users, always deleted) |
 | `npm run session:check` | Run 36 checks on saved conversations with real Atlas Vector Search and a fake OpenAI server: saving, reloading, pagination, user isolation and deletes (temporary users, always deleted) |
 | `npm run tools:check` | Run 27 checks on function calling with a fake OpenAI server: results, argument validation, user isolation and limits (temporary users, always deleted) |
+| `npm run agent:check` | Run 26 checks on the agent with real Atlas Vector Search and a fake OpenAI server: every route through it, citations, saving, user isolation and limits (temporary users, always deleted) |
 | `npm run vector:index` | Create the Atlas Vector Search index if it is missing and wait until it is ready |
-| `npm run ai:ping` | Test your `OPENAI_API_KEY` with a few small requests to the real OpenAI API: a reply, an embedding, and whether the model picks the right function (costs a fraction of a cent) |
+| `npm run ai:ping` | Test your `OPENAI_API_KEY` with a few small requests to the real OpenAI API: a reply, an embedding, and whether the agent picks the right tool for five sample questions (costs a fraction of a cent) |
 
 ## Authentication
 
@@ -148,6 +149,7 @@ Provider errors become clear messages with a code in `error.details.code`:
 
 | Method | Endpoint | Body | Success |
 |---|---|---|---|
+| `POST` | `/api/agent/chat` | `{ message, sessionId?, history? }` | `200` `{ role, content, toolsUsed, sourceReferences }`, and with `sessionId` also `{ session, userMessage, assistantMessage }` |
 | `POST` | `/api/chat/sessions` | `{ documentId, title? }` | `201` `{ session }` |
 | `GET` | `/api/chat/sessions` | `?page=1&limit=20&documentId=` (limit max 50) | `200` `{ sessions, pagination }`, most recently active first |
 | `GET` | `/api/chat/sessions/:sessionId` | | `200` `{ session }` |
@@ -157,12 +159,30 @@ Provider errors become clear messages with a code in `error.details.code`:
 | `POST` | `/api/chat/documents/:documentId` | `{ message, history? }` | `200` `{ reply, sourceReferences, model, finishReason, usage }` |
 | `POST` | `/api/chat/simple` | `{ message, history? }` | `200` `{ reply, toolsUsed, model, finishReason, usage }` |
 
-All need a Bearer token. The three routes that call the AI together allow 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
+All need a Bearer token. The four routes that call the AI together allow 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
 
-- **`/simple` is general chat** that can also look up which documents the user has (see Function calling). It gets no document content, and the system prompt tells it to say so rather than guess. The app itself uses saved conversations.
-- **`/simple` and `/documents/:documentId` store nothing.** The client sends earlier messages as `history`: `[{ role: "user" | "assistant", content }]`, oldest first.
+- **`/simple` is general chat** that can also look up which documents the user has (see Function calling). It gets no document content, and the system prompt tells it to say so rather than guess.
+- **`/agent/chat` is what the app uses**, always with a `sessionId`. `/sessions/:sessionId/messages` does the same with a different body.
+- **`/simple`, `/documents/:documentId`, and `/agent/chat` without a `sessionId` store nothing.** The client sends earlier messages as `history`: `[{ role: "user" | "assistant", content }]`, oldest first.
 - **Limits:** `message` is at most 4000 characters. Only the newest 10 history messages, up to 20,000 characters in total, are sent to the model. `system` messages from the client are rejected with `400`.
 - `finishReason: "length"` means the reply was cut off at the output limit.
+
+### The agent
+
+`services/agentService.js` answers every message in the app. The model decides what a message needs, so users never switch modes:
+
+| Message | What the agent does |
+|---|---|
+| "What is the notice period?" | `searchDocument`, then answers with page citations |
+| "How many documents have I uploaded?" | `getUserDocumentCount` or `getUserDocumentList` |
+| Both in one message | Uses both |
+| "Hello" | Answers directly |
+
+- **Search:** `searchDocument` only searches the document of the conversation. The model writes the search text, so follow-up questions work, and the user's own words are always searched too. It may search again with other words.
+- **`toolsUsed`** is saved with each answer. The app labels an answer that used no tool as not being from the document.
+- **Without a `sessionId`** there is no document: only account and general questions are answered.
+- **Guardrails:** a fixed list of read-only tools, the limits described under Function calling, and no new round after 60 seconds.
+- **Not guaranteed:** the prompt tells the model to search whenever a question could be about the document, but the choice is the model's. Check it with `npm run ai:ping` after changing the model or the prompt.
 
 ### Saved conversations
 
@@ -176,7 +196,7 @@ All need a Bearer token. The three routes that call the AI together allow 30 mes
 
 ### Function calling
 
-In `/api/chat/simple` the model can ask the server for facts about the user's account. For "How many documents have I uploaded?" it requests `getUserDocumentCount`, the server runs it, and the model writes the answer from the result. `toolsUsed` in the response lists the functions that ran.
+In the agent and in `/api/chat/simple` the model can ask the server for facts about the user's account. For "How many documents have I uploaded?" it requests `getUserDocumentCount`, the server runs it, and the model writes the answer from the result. `toolsUsed` in the response lists the functions that ran.
 
 | Function | Arguments | Returns |
 |---|---|---|
@@ -186,11 +206,11 @@ In `/api/chat/simple` the model can ask the server for facts about the user's ac
 - **Definitions** are in `utils/aiTools.js`, the code that runs them in `services/toolService.js`.
 - **Safety:** only these functions can run, and they only read. Arguments are checked like any other untrusted input. The user always comes from the login, and a call that contains a user id is refused.
 - **Limits:** at most 3 rounds of 4 calls, then the model must answer. A chat message can therefore take up to 4 AI requests; `usage` adds them up.
-- **Adding a function:** define it in `AI_TOOLS`, validate its arguments in `parseToolArguments`, and add a handler.
+- **Adding a function:** define it in `AI_TOOLS`, mention it in the agent's prompt, validate its arguments in `parseToolArguments`, and add a handler.
 
 ### Answers from documents (RAG)
 
-`services/ragService.js` handles each question:
+`services/ragService.js` searches a document and turns citations into page numbers, for the agent as well. `/api/chat/documents/:documentId` uses it without the agent and always searches:
 
 1. **Check:** the document must belong to the user (otherwise `404`) and be `Ready` (otherwise `409`).
 2. **Search:** the question is turned into an embedding, and `services/vectorService.js` finds the closest chunks with Atlas `$vectorSearch`, filtered by `userId` and `documentId`. For follow-up questions, a second search includes the previous question. At most 6 chunks are used.
@@ -218,9 +238,9 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService, sessionService, toolService, ragService, vectorService
+├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService, agentService, sessionService, toolService, ragService, vectorService
 ├── models/            # Mongoose schemas (import from models/index.js)
-├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit (rateLimitPerUser)
+├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit (rateLimitPerUser, chatLimit)
 └── utils/             # ApiError, response helpers, input validators, pagination, aiTools (functions the AI may call)
 scripts/
 ├── dbCheck.js         # npm run db:check
@@ -232,6 +252,7 @@ scripts/
 ├── aiCheck.js         # npm run ai:check (fake OpenAI server)
 ├── vectorIndex.js     # npm run vector:index
 ├── ragCheck.js        # npm run rag:check
+├── agentCheck.js      # npm run agent:check
 ├── toolsCheck.js      # npm run tools:check
 ├── sessionCheck.js    # npm run session:check
 ├── chatCheck.js       # npm run chat:check (fake OpenAI server)

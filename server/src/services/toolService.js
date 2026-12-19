@@ -9,9 +9,10 @@ import { getDocumentTotals } from './documentService.js';
 
 export const MAX_TOOL_ROUNDS = 3; // then the model has to answer
 export const MAX_CALLS_PER_ROUND = 4;
+const MAX_TOTAL_MS = 60_000; // no new round after this
 
 // userId always comes from the signed-in user, never from the model.
-const HANDLERS = {
+const ACCOUNT_HANDLERS = {
   async getUserDocumentCount({ userId }) {
     const { total, byStatus } = await getDocumentTotals(userId);
     return { total, byStatus };
@@ -40,27 +41,33 @@ const HANDLERS = {
 
 // Runs one call. Bad requests from the model come back as { error } so it can
 // correct itself; a database failure rejects and fails the whole request.
-export async function runTool({ name, arguments: json }, userId) {
-  const { args, error } = parseToolArguments(name, json);
+async function runTool({ name, arguments: json }, { tools, handlers, userId }) {
+  // Only what was offered in this chat may run.
+  const { args, error } = tools.some((t) => t.name === name) ? parseToolArguments(name, json) : { error: 'Unknown function' };
   if (error) {
     console.warn(`AI tool call rejected: ${error}`);
     return { error };
   }
-  return HANDLERS[name]({ userId, args });
+  return handlers[name]({ userId, args });
 }
 
 // Like generateChat, but the model may use the tools first.
+// tools: what the model may use. handlers: functions for tools that are not
+// about the account, { name: async ({ userId, args }) => text or object }.
 // Adds toolsUsed: the names of the functions that ran. usage covers all requests.
-export async function generateChatWithTools({ messages, userId, maxOutputTokens }) {
+export async function generateChatWithTools({ messages, userId, maxOutputTokens, tools = AI_TOOLS, handlers = {} }) {
+  const context = { tools, handlers: { ...ACCOUNT_HANDLERS, ...handlers }, userId };
+  const started = Date.now();
   const conversation = [...messages];
   const toolsUsed = new Set();
   const usage = { inputTokens: 0, outputTokens: 0 };
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
+    if (Date.now() - started > MAX_TOTAL_MS) throw new AiServiceError('TIMEOUT');
     const result = await generateChat({
       messages: conversation,
       maxOutputTokens,
-      tools: AI_TOOLS,
+      tools,
       toolChoice: round < MAX_TOOL_ROUNDS ? 'auto' : 'none',
     });
     usage.inputTokens += result.usage.inputTokens ?? 0;
@@ -71,11 +78,12 @@ export async function generateChatWithTools({ messages, userId, maxOutputTokens 
     conversation.push({ role: 'assistant', content: result.text, toolCalls: result.toolCalls });
     // Every call needs a reply, including the ones that were not run.
     const outputs = await Promise.all(
-      result.toolCalls.map((call, i) => (i < MAX_CALLS_PER_ROUND ? runTool(call, userId) : { error: 'Too many function calls at once' })),
+      result.toolCalls.map((call, i) => (i < MAX_CALLS_PER_ROUND ? runTool(call, context) : { error: 'Too many function calls at once' })),
     );
     result.toolCalls.forEach((call, i) => {
-      if (!outputs[i].error) toolsUsed.add(call.name);
-      conversation.push({ role: 'tool', toolCallId: call.id, content: JSON.stringify(outputs[i]) });
+      const output = outputs[i];
+      if (!output.error) toolsUsed.add(call.name);
+      conversation.push({ role: 'tool', toolCallId: call.id, content: typeof output === 'string' ? output : JSON.stringify(output) });
     });
   }
 

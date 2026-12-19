@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 import { ChatMessage, ChatSession, Document } from '../models/index.js';
 import ApiError from '../utils/ApiError.js';
+import { askAgent } from './agentService.js';
 import { MAX_HISTORY_MESSAGES } from './chatService.js';
 import { findOwnedDocument } from './documentService.js';
-import { answerFromDocument } from './ragService.js';
 
 // Saved conversations. Every query includes the owner's userId.
 
@@ -80,12 +80,13 @@ export async function getMessages({ sessionId, userId, limit, before }) {
 export async function sendSessionMessage({ sessionId, userId, content }) {
   const session = await findOwnedSession(sessionId, userId);
   const documentId = session.relatedDocumentIds[0];
-  if (!documentId || !(await Document.exists({ _id: documentId, userId }))) {
+  const document = documentId && (await Document.findOne({ _id: documentId, userId }));
+  if (!document) {
     throw new ApiError(409, 'The document of this conversation was deleted, so no more questions can be asked.', { code: 'DOCUMENT_DELETED' });
   }
 
   const { messages: history } = await getMessages({ sessionId, userId, limit: MAX_HISTORY_MESSAGES });
-  const answer = await answerFromDocument({ documentId, userId, message: content, history });
+  const answer = await askAgent({ document, userId, message: content, history });
 
   const title = session.title === DEFAULT_TITLE ? titleFromQuestion(content) : session.title;
   const saved = await mongoose.connection.transaction(async (tx) => {
@@ -104,6 +105,7 @@ export async function sendSessionMessage({ sessionId, userId, content }) {
           role: 'assistant',
           content: answer.text,
           sourceReferences: answer.sourceReferences,
+          toolsUsed: answer.toolsUsed,
           truncated: answer.finishReason === 'length',
           // 1 ms later, so sorting by time always keeps the pair in order.
           createdAt: new Date(now + 1),
