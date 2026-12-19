@@ -1,4 +1,5 @@
-import { AlertCircle, BookOpenCheck, RotateCcw, Sparkles } from 'lucide-react';
+import { AlertCircle, RotateCcw, Sparkles } from 'lucide-react';
+import SourceCitations from './SourceCitations';
 
 export function AssistantAvatar() {
   return (
@@ -46,22 +47,7 @@ export default function MessageBubble({ message, userInitials, onRetry, retryDis
           <p className="mt-1.5 text-xs text-ink-500">This answer reached the length limit. Ask to continue for the rest.</p>
         )}
 
-        {/* Source references (filled in by the RAG pipeline in Phase 12) */}
-        {message.sources?.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {message.sources.map((src) => (
-              <span
-                key={`${src.documentName}-${src.pageNumber}`}
-                title={src.snippet}
-                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-amber-50 ring-1 ring-inset ring-amber-200 text-xs text-amber-900"
-              >
-                <BookOpenCheck className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
-                <span className="font-medium truncate max-w-[12rem]">{src.documentName}</span>
-                {src.pageNumber && <span className="text-amber-700">· p. {src.pageNumber}</span>}
-              </span>
-            ))}
-          </div>
-        )}
+        {message.sources?.length > 0 && <SourceCitations sources={message.sources} />}
       </div>
       {isUser && (
         <span className="w-8 h-8 rounded-full bg-ink-900 text-white flex items-center justify-center flex-shrink-0 text-[11px] font-semibold">

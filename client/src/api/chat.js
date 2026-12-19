@@ -5,10 +5,10 @@ export const MAX_MESSAGE_LENGTH = 4000;
 const MAX_HISTORY_MESSAGES = 10;
 
 // history: earlier messages, oldest first, [{ role: 'user' | 'assistant', content }]
-// Returns { reply, model, finishReason, usage }.
-export async function sendSimpleMessage({ message, history = [], signal }) {
+// Returns { reply, sourceReferences, model, finishReason, usage }.
+export async function askDocument({ documentId, message, history = [], signal }) {
   const { data } = await api.post(
-    '/chat/simple',
+    `/chat/documents/${documentId}`,
     {
       message,
       history: history.slice(-MAX_HISTORY_MESSAGES).map(({ role, content }) => ({ role, content })),

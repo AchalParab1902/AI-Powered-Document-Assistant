@@ -49,6 +49,6 @@ documentChunkSchema.index({ documentId: 1 });
 // Tenant-scoped lookups.
 documentChunkSchema.index({ userId: 1, documentId: 1 });
 // The Atlas Vector Search index ("vector_index" on `embedding`) is a separate
-// Atlas Search index, not a regular MongoDB index. It is created in Phase 12.
+// Atlas Search index, not a regular MongoDB index. services/vectorService.js creates it.
 
 export default mongoose.model('DocumentChunk', documentChunkSchema);
