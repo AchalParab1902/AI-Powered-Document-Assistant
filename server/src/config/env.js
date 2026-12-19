@@ -31,14 +31,21 @@ const env = {
   uploadDir: path.resolve(serverRoot, process.env.UPLOAD_DIR || 'uploads'),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 10,
 
-  // AI provider (OpenAI). Optional: without a key the app runs and AI routes
-  // answer 503 "not configured". The key never leaves the server.
+  // AI provider: 'openai' or 'gemini'. If not set, the one that has a key
+  // (OpenAI if both do). Optional: without a key the app runs and AI routes
+  // answer 503 "not configured". Keys never leave the server.
+  aiProvider: process.env.AI_PROVIDER?.trim().toLowerCase() || (process.env.GEMINI_API_KEY?.trim() && !process.env.OPENAI_API_KEY?.trim() ? 'gemini' : 'openai'),
   openaiApiKey: process.env.OPENAI_API_KEY?.trim() || '',
   openaiChatModel: process.env.OPENAI_CHAT_MODEL || 'gpt-4o-mini',
   // Must support 1536 dimensions. After changing it, all documents need new embeddings.
   openaiEmbeddingModel: process.env.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small',
   // Only for OpenAI-compatible endpoints (e.g. Azure OpenAI) or tests.
   openaiBaseUrl: process.env.OPENAI_BASE_URL || undefined,
+  geminiApiKey: process.env.GEMINI_API_KEY?.trim() || '',
+  geminiChatModel: process.env.GEMINI_CHAT_MODEL || 'gemini-3.5-flash-lite',
+  // Not a setting: geminiService.js is written for how this model works.
+  geminiEmbeddingModel: 'gemini-embedding-001',
+  geminiBaseUrl: undefined, // only set by tests
   aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS) || 30_000,
   aiMaxRetries: Number.isInteger(Number(process.env.AI_MAX_RETRIES)) && process.env.AI_MAX_RETRIES !== ''
     ? Number(process.env.AI_MAX_RETRIES)
@@ -64,6 +71,10 @@ if (env.jwtSecret.length < 32) {
 // The example is public, so anyone could forge tokens signed with it.
 if (env.jwtSecret.startsWith('replace-with-')) {
   throw new Error('JWT_SECRET is still the example value. Generate your own, see server/.env.example.');
+}
+
+if (!['openai', 'gemini'].includes(env.aiProvider)) {
+  throw new Error('AI_PROVIDER must be openai or gemini. See server/.env.example.');
 }
 
 export default env;

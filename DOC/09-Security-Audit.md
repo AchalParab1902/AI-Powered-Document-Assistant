@@ -40,14 +40,15 @@ Most points are checked automatically by `npm run release:check`, which runs the
 | The login token is kept in `localStorage`, where an injected script could read it | The content policy blocks foreign scripts and the app never renders HTML. `HttpOnly` cookies would be safer, but need protection against cross-site requests |
 | Signing out does not cancel the token on the server; it stays valid for up to 7 days | Normal for simple JWTs. Shorten `JWT_EXPIRES_IN` to reduce it |
 | Email addresses are not verified, and there is no password reset | Not part of version 1 |
-| Anyone can register and use the owner's OpenAI credit | Limited per user, but not in total. Set a spending limit in the OpenAI account |
+| Anyone can register and use the owner's AI credit | Limited per user, but not in total. Set a spending limit in the AI account |
 | A PDF can contain text that tries to steer the AI | The AI can only read the user's own data, so the worst result is a wrong answer to the person who uploaded it |
-| Document text goes to OpenAI | Needed for the app to work. Users are told at upload and in the chat |
+| Document text goes to the AI provider (OpenAI or Google) | Needed for the app to work. Users are told at upload and in the chat |
+| With Gemini's free tier, Google may use the content to improve its products | Only for trying the app with documents that are not private. Use a paid account for real users |
 | `npm audit` reports two moderate problems in `nodemon` | Development only, not installed in production |
 
 ## Acceptance criteria (SRS section 10)
 
-"Passed" means tested automatically with the real database and real vector search, and a fake OpenAI server.
+"Passed" means tested automatically with the real database and real vector search, and a fake AI server.
 
 | # | Criterion | Status |
 |---|---|---|
@@ -57,16 +58,18 @@ Most points are checked automatically by `npm run release:check`, which runs the
 | 4 | Text is extracted and processed | Passed |
 | 5 | Processing status is shown | Passed |
 | 6 | Ask questions about documents | Passed |
-| 7 | Answers are based on the document | **Open**: needs a test with the real AI model |
-| 8 | AI says when information is missing | **Open**: needs a test with the real AI model |
+| 7 | Answers are based on the document | Passed with the real AI model |
+| 8 | AI says when information is missing | Passed with the real AI model |
 | 9 | Sources are shown | Passed |
 | 10 | Chat history is saved | Passed |
 | 11 | Users cannot access others' data | Passed |
 | 12 | Function calling through approved functions | Passed |
-| 13 | The agent selects the right tools | **Open**: needs a test with the real AI model |
+| 13 | The agent selects the right tools | Passed with the real AI model |
 | 14 | Errors are handled | Passed |
 
-To close 7, 8 and 13, add `OPENAI_API_KEY` to `server/.env` and:
+Criteria 7, 8 and 13 were tested on 2026-12-19 with Gemini (`gemini-3.5-flash-lite`) and a small four-page test PDF: four questions the document answers, two it does not, two general messages, and the five tool questions of `npm run ai:ping`. This is a small sample. They have not been tested with OpenAI.
+
+Repeat this after changing the AI model:
 
 1. Run `npm run ai:ping` in `server`. It shows which tool the model picks for five sample questions (13).
 2. Upload a PDF you know. Ask questions it answers and check the cited pages (7).

@@ -40,6 +40,7 @@ export async function startFakeEmbeddings(env) {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 
+  env.aiProvider = 'openai'; // whatever .env selects
   env.openaiApiKey = 'sk-test-embeddings-not-a-real-key';
   env.openaiBaseUrl = `http://127.0.0.1:${server.address().port}/v1`;
   env.aiMaxRetries = 0;

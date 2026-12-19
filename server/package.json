@@ -23,6 +23,7 @@
     "pdf:check": "node scripts/pdfCheck.js",
     "ai:check": "node scripts/aiCheck.js",
     "chat:check": "node scripts/chatCheck.js",
+    "gemini:check": "node scripts/geminiCheck.js",
     "ai:ping": "node scripts/aiPing.js"
   },
   "engines": {

@@ -4,9 +4,10 @@ In production one Node.js server runs the API and serves the built frontend, so 
 
 ## Before you deploy
 
-- [ ] `npm run ai:ping` in `server` passes with your real `OPENAI_API_KEY`.
+- [ ] `npm run ai:ping` in `server` passes with your real AI key.
 - [ ] `npm test` in `server` passes. Run `npm run build` in `client` first.
-- [ ] **Set a monthly spending limit in your OpenAI account.** Anyone can register in the app, and every user's uploads and questions are paid by your key.
+- [ ] **Do not use Gemini's free tier for other people's documents.** Google may use that content to improve its products, and all users share its small daily limit. Use a paid Gemini or OpenAI account.
+- [ ] **Set a monthly spending limit in your AI account.** Anyone can register in the app, and every user's uploads and questions are paid by your key.
 - [ ] You use a separate production database, so tests and real users never mix.
 
 ## 1. Prepare the database
@@ -29,7 +30,7 @@ Without the vector index, every question about a document fails.
 1. Sign in to Render with GitHub, choose **New > Blueprint** and select this repository.
 2. Enter the values it asks for:
    - `MONGODB_URI`: the connection string from your `server/.env`. A separate Atlas database user for production is better, so you can revoke it on its own.
-   - `OPENAI_API_KEY`: a key made for production.
+   - `OPENAI_API_KEY`: a key made for production. For Gemini, first change this name to `GEMINI_API_KEY` in `render.yaml`.
 3. Render generates `JWT_SECRET` itself. Changing it later signs everyone out.
 
 ## 3. Let Render reach the database
@@ -51,7 +52,7 @@ Atlas refuses unknown addresses, so the first deployment may fail with "MongoDB 
 | `MONGODB_URI` | Secret |
 | `MONGODB_DB_NAME` | `doc-assistant-prod` |
 | `JWT_SECRET` | Secret, random, at least 32 characters. The example value is refused |
-| `OPENAI_API_KEY` | Secret |
+| `OPENAI_API_KEY` or `GEMINI_API_KEY` | Secret |
 | `TRUST_PROXY` | Number of proxies in front of the server, usually `1` |
 | `PORT` | Set by the host |
 | `CLIENT_URL` | Only if the frontend runs on another address |
@@ -69,12 +70,12 @@ The others are explained in [server/.env.example](../server/.env.example).
 
 - **Update:** merge to `main`, then choose **Manual Deploy** in Render. Automatic deployment is off on purpose.
 - **Undo:** choose **Rollback** on an earlier deployment in Render.
-- **A secret leaked:** create a new one at its source (OpenAI, Atlas), update it in Render, then delete the old one. For `JWT_SECRET`, set a new random value.
+- **A secret leaked:** create a new one at its source (OpenAI or Google, Atlas), update it in Render, then delete the old one. For `JWT_SECRET`, set a new random value.
 
 | Problem | Likely cause |
 |---|---|
 | "MongoDB connection failed" | Address not allowed in Atlas, or wrong password in `MONGODB_URI` |
-| Uploads end as `Failed` | `OPENAI_API_KEY` missing, wrong or out of credit. Restarts also interrupt uploads |
+| Uploads end as `Failed` | AI key missing, wrong, out of credit or over its daily limit. Restarts also interrupt uploads |
 | "Still being prepared for search" does not go away | Vector index missing, see step 1 |
 | "Too many failed sign-in attempts" for everyone | `TRUST_PROXY` too low, see step 4 |
 | Page not found instead of the app | The frontend was not built, or `NODE_ENV` is not `production` |

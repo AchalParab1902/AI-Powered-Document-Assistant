@@ -41,7 +41,7 @@ export function mergeResults(lists, limit) {
 
 // The passages of the document that match the queries best, at most MAX_EXCERPTS in total.
 export async function findExcerpts(document, queries) {
-  const vectors = await generateEmbeddings(queries);
+  const vectors = await generateEmbeddings(queries, { purpose: 'query' });
   const results = await Promise.all(
     vectors.map((queryVector) =>
       searchChunks({ queryVector, userId: document.userId, documentId: document._id, limit: MAX_EXCERPTS }),

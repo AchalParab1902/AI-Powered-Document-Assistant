@@ -64,14 +64,14 @@ function repositoryChecks() {
   check('Repository: no uploads or PDFs are committed', !tracked.some((f) => f.startsWith('server/uploads/') || f.endsWith('.pdf')));
 
   // Test keys contain "not-a-real-key"; the example URI has the user name USERNAME.
-  const secret = /sk-(?!test-)[A-Za-z0-9_-]{20,}|mongodb\+srv:\/\/(?!USERNAME)[^\s:"'`/]+:[^\s@"'`]+@/;
+  const secret = /sk-(?!test-)[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|mongodb\+srv:\/\/(?!USERNAME)[^\s:"'`/]+:[^\s@"'`]+@/;
   const withSecrets = tracked.filter((f) => /\.(js|jsx|json|md|html|css|example|ya?ml)$/.test(f) && fs.existsSync(path.join(repoRoot, f)) && secret.test(fs.readFileSync(path.join(repoRoot, f), 'utf8')));
   check('Repository: no keys or database passwords in any file', withSecrets.length === 0, withSecrets.join());
 
   const assets = path.join(env.clientDist, 'assets');
   const bundle = fs.readdirSync(assets).filter((f) => /\.(js|css)$/.test(f)).map((f) => fs.readFileSync(path.join(assets, f), 'utf8')).join('\n');
-  const ownSecrets = [env.jwtSecret, env.mongodbUri, process.env.OPENAI_API_KEY].filter(Boolean);
-  check('Frontend build: contains none of the server secrets', !ownSecrets.some((s) => bundle.includes(s)) && !secret.test(bundle) && !/OPENAI_API_KEY|JWT_SECRET|MONGODB_URI/.test(bundle));
+  const ownSecrets = [env.jwtSecret, env.mongodbUri, process.env.OPENAI_API_KEY, env.geminiApiKey].filter(Boolean);
+  check('Frontend build: contains none of the server secrets', !ownSecrets.some((s) => bundle.includes(s)) && !secret.test(bundle) && !/OPENAI_API_KEY|GEMINI_API_KEY|JWT_SECRET|MONGODB_URI/.test(bundle));
 }
 
 async function frontendChecks() {

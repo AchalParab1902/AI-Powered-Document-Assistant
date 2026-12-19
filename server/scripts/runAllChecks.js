@@ -1,9 +1,9 @@
 // Runs every check script one after the other and prints a summary.
-// Run with: npm test   (about 2 minutes; needs the database, not an OpenAI key)
+// Run with: npm test   (about 2 minutes; needs the database, not an AI key)
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
-const CHECKS = ['dbCheck', 'authCheck', 'docsCheck', 'pdfCheck', 'chunkCheck', 'aiCheck', 'chatCheck', 'ragCheck', 'sessionCheck', 'toolsCheck', 'agentCheck', 'releaseCheck'];
+const CHECKS = ['dbCheck', 'authCheck', 'docsCheck', 'pdfCheck', 'chunkCheck', 'aiCheck', 'geminiCheck', 'chatCheck', 'ragCheck', 'sessionCheck', 'toolsCheck', 'agentCheck', 'releaseCheck'];
 
 let failed = 0;
 for (const name of CHECKS) {
