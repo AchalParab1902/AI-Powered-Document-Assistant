@@ -45,6 +45,7 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run ai:check` | Run 36 AI checks against a fake OpenAI server: replies, error mapping, retries, timeouts, the `/api/ai` routes, rate limiting, and that the key never reaches logs. Uses no real key and costs nothing |
 | `npm run chat:check` | Run 20 checks on `/api/chat/simple` against a fake OpenAI server: conversation order, input validation, history limits, errors and rate limiting (temporary users, always deleted) |
 | `npm run rag:check` | Run 24 checks on question answering with real Atlas Vector Search and a fake OpenAI server: retrieval, citations, user isolation, follow-ups and errors (temporary users, always deleted) |
+| `npm run session:check` | Run 36 checks on saved conversations with real Atlas Vector Search and a fake OpenAI server: saving, reloading, pagination, user isolation and deletes (temporary users, always deleted) |
 | `npm run vector:index` | Create the Atlas Vector Search index if it is missing and wait until it is ready |
 | `npm run ai:ping` | Send one short prompt and one embedding request to the real OpenAI API with your `OPENAI_API_KEY` and print the reply, model, tokens and time (costs a fraction of a cent) |
 
@@ -146,15 +147,31 @@ Provider errors become clear messages with a code in `error.details.code`:
 
 | Method | Endpoint | Body | Success |
 |---|---|---|---|
+| `POST` | `/api/chat/sessions` | `{ documentId, title? }` | `201` `{ session }` |
+| `GET` | `/api/chat/sessions` | `?page=1&limit=20&documentId=` (limit max 50) | `200` `{ sessions, pagination }`, most recently active first |
+| `GET` | `/api/chat/sessions/:sessionId` | | `200` `{ session }` |
+| `GET` | `/api/chat/sessions/:sessionId/messages` | `?limit=50&before=<message id>` (limit max 100) | `200` `{ messages, hasMore }`, oldest first |
+| `POST` | `/api/chat/sessions/:sessionId/messages` | `{ content }` | `200` `{ session, userMessage, assistantMessage }` |
+| `DELETE` | `/api/chat/sessions/:sessionId` | | `200`, removes the conversation and its messages |
 | `POST` | `/api/chat/documents/:documentId` | `{ message, history? }` | `200` `{ reply, sourceReferences, model, finishReason, usage }` |
 | `POST` | `/api/chat/simple` | `{ message, history? }` | `200` `{ reply, model, finishReason, usage }` |
 
-Both need a Bearer token and together allow 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
+All need a Bearer token. The three routes that call the AI together allow 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
 
-- **`/simple` is general chat.** The model gets no document content, and the system prompt tells it to say so rather than guess. The app itself uses the document route.
-- **Nothing is stored.** The client sends earlier messages as `history`: `[{ role: "user" | "assistant", content }]`, oldest first. Phase 13 replaces this with saved sessions.
+- **`/simple` is general chat.** The model gets no document content, and the system prompt tells it to say so rather than guess. The app itself uses saved conversations.
+- **`/simple` and `/documents/:documentId` store nothing.** The client sends earlier messages as `history`: `[{ role: "user" | "assistant", content }]`, oldest first.
 - **Limits:** `message` is at most 4000 characters. Only the newest 10 history messages, up to 20,000 characters in total, are sent to the model. `system` messages from the client are rejected with `400`.
 - `finishReason: "length"` means the reply was cut off at the output limit.
+
+### Saved conversations
+
+`services/sessionService.js` stores conversations in `ChatSessions` and `ChatMessages`. Each one belongs to one user and one document.
+
+- **Saving:** a question and its answer are saved together in a transaction, once the answer exists. A failed question leaves nothing behind. Earlier messages come from the database, not from the client.
+- **Title:** the first question, shortened to 60 characters, unless a title was given.
+- **Session shape:** `{ id, title, document, relatedDocumentIds, createdAt, updatedAt }`.
+- **Deleted documents:** conversations about them are kept, including the passages they quote, with `document: null`. New questions return `409` `DOCUMENT_DELETED`.
+- **Ownership:** another user's conversation returns `404`, the same as a missing one.
 
 ### Answers from documents (RAG)
 
@@ -186,10 +203,10 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService, ragService, vectorService
+├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService, sessionService, ragService, vectorService
 ├── models/            # Mongoose schemas (import from models/index.js)
 ├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit (rateLimitPerUser)
-└── utils/             # ApiError, response helpers, input validators
+└── utils/             # ApiError, response helpers, input validators, pagination
 scripts/
 ├── dbCheck.js         # npm run db:check
 ├── authCheck.js       # npm run auth:check
@@ -200,9 +217,10 @@ scripts/
 ├── aiCheck.js         # npm run ai:check (fake OpenAI server)
 ├── vectorIndex.js     # npm run vector:index
 ├── ragCheck.js        # npm run rag:check
+├── sessionCheck.js    # npm run session:check
 ├── chatCheck.js       # npm run chat:check (fake OpenAI server)
 ├── aiPing.js          # npm run ai:ping (real OpenAI call)
-└── lib/               # fakeEmbeddings.js: fake OpenAI embeddings; makeTestPdf.js: builds small test PDFs in memory
+└── lib/               # fakeEmbeddings.js: fake OpenAI embeddings; fakeRagAi.js: fake OpenAI for checks with real vector search; makeTestPdf.js: builds small test PDFs in memory
 ```
 
 ## Data models

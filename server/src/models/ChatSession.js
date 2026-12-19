@@ -23,7 +23,19 @@ const chatSessionSchema = new mongoose.Schema(
       },
     ],
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      // Shape sent to clients: { id, title, relatedDocumentIds, createdAt, updatedAt }.
+      transform: (doc, ret) => {
+        ret.id = String(ret._id);
+        delete ret._id;
+        delete ret.__v;
+        delete ret.userId;
+        return ret;
+      },
+    },
+  },
 );
 
 // Sidebar listing: "my chats, most recently active first".

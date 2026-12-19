@@ -253,7 +253,8 @@ export default function DashboardPage() {
         description={
           <>
             <span className="font-medium text-ink-800 break-all">{pendingDelete?.originalName}</span> will be permanently removed, along
-            with its extracted text and search data. This cannot be undone.
+            with its extracted text and search data. This cannot be undone. Conversations about it stay in your chat history, including the
+            passages they quote.
           </>
         }
         footer={

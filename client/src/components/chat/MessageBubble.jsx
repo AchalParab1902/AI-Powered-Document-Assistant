@@ -9,7 +9,7 @@ export function AssistantAvatar() {
   );
 }
 
-// message: { role, content, failed?, truncated?, sources? }
+// message: { role, content, failed?, truncated?, sourceReferences? }
 // Content is always rendered as plain text, never as HTML.
 export default function MessageBubble({ message, userInitials, onRetry, retryDisabled }) {
   const isUser = message.role === 'user';
@@ -47,7 +47,7 @@ export default function MessageBubble({ message, userInitials, onRetry, retryDis
           <p className="mt-1.5 text-xs text-ink-500">This answer reached the length limit. Ask to continue for the rest.</p>
         )}
 
-        {message.sources?.length > 0 && <SourceCitations sources={message.sources} />}
+        {message.sourceReferences?.length > 0 && <SourceCitations sources={message.sourceReferences} />}
       </div>
       {isUser && (
         <span className="w-8 h-8 rounded-full bg-ink-900 text-white flex items-center justify-center flex-shrink-0 text-[11px] font-semibold">
