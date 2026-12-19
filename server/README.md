@@ -1,6 +1,6 @@
 # Backend Server (Node.js & Express)
 
-Express 5 REST API for the AI-Powered Document Assistant, backed by MongoDB Atlas through Mongoose, with JWT authentication. PDF uploads are processed in the background, and an OpenAI integration layer is in place for the RAG pipeline added in later phases.
+Express 5 REST API for the AI-Powered Document Assistant, backed by MongoDB Atlas through Mongoose, with JWT authentication. It processes PDF uploads in the background and answers questions about them with OpenAI and Atlas Vector Search. In production it also serves the built frontend.
 
 ## Setup
 
@@ -17,7 +17,7 @@ npm run ai:ping        # optional: one real OpenAI call to test OPENAI_API_KEY
 npm run dev            # starts with nodemon on http://localhost:5000
 ```
 
-The server will not start without `MONGODB_URI` and a `JWT_SECRET` of at least 32 characters.
+The server will not start without `MONGODB_URI` and a `JWT_SECRET` of at least 32 characters, and refuses the example value.
 
 Check it works: `GET http://localhost:5000/api/health` → `{ "status": "ok", "database": "connected", ... }`
 
@@ -36,6 +36,8 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 |---|---|
 | `npm run dev` | Start with auto-restart on file changes (nodemon) |
 | `npm start` | Start with plain Node (production) |
+| `npm test` | Run all check scripts below and print a summary. Build the frontend first |
+| `npm run release:check` | Run 35 checks in production mode with a fake OpenAI server: a user's whole journey, the served frontend, security headers, access to every route, secrets in the repository, and rate limits (temporary users, always deleted) |
 | `npm run db:check` | Ping Atlas, build indexes, test model validation, and save then delete a temporary user |
 | `npm run auth:check` | Run 21 end-to-end auth checks on a random port (temporary user, always deleted) |
 | `npm run docs:check` | Run 55 end-to-end document checks: upload validation, ownership, pagination, stats, delete, text extraction, chunks, embeddings and resume after restart. Uses a fake OpenAI server (temporary users and files, always deleted) |
@@ -68,6 +70,22 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
   router.get('/documents', protect, listDocuments);
   // then always scope queries: Document.find({ userId: req.user._id })
   ```
+
+## Security
+
+| Limit | Allowance | Counted per |
+|---|---|---|
+| Failed sign-ins | 20 in 15 minutes | Address |
+| Registrations | 20 an hour | Address |
+| Uploads | 30 an hour | User |
+| Chat messages, all routes together | 30 in 10 minutes | User |
+| AI test prompts | 20 in 10 minutes | User |
+| All API requests | 3000 in 15 minutes | Address |
+
+- Above a limit the API returns `429` with a `Retry-After` header. The limits are in `middlewares/rateLimit.js` and kept in memory, so they restart with the server.
+- **`TRUST_PROXY`** must match the number of proxies in front of the server, or limits per address do not work. See the [Deployment Guide](../DOC/08-Deployment-Guide.md).
+- Security headers come from `helmet`. The content policy only allows files from the app itself, so external scripts, fonts or images must be added in `app.js` first.
+- The [Security Audit](../DOC/09-Security-Audit.md) lists what was checked and which risks remain.
 
 ## Documents
 
@@ -240,7 +258,7 @@ src/
 ├── controllers/       # Request handlers: read req, call services, send res
 ├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService, agentService, sessionService, toolService, ragService, vectorService
 ├── models/            # Mongoose schemas (import from models/index.js)
-├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit (rateLimitPerUser, chatLimit)
+├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit
 └── utils/             # ApiError, response helpers, input validators, pagination, aiTools (functions the AI may call)
 scripts/
 ├── dbCheck.js         # npm run db:check
@@ -256,6 +274,8 @@ scripts/
 ├── toolsCheck.js      # npm run tools:check
 ├── sessionCheck.js    # npm run session:check
 ├── chatCheck.js       # npm run chat:check (fake OpenAI server)
+├── releaseCheck.js    # npm run release:check
+├── runAllChecks.js    # npm test
 ├── aiPing.js          # npm run ai:ping (real OpenAI call)
 └── lib/               # fakeEmbeddings.js: fake OpenAI embeddings; fakeRagAi.js: fake OpenAI for checks with real vector search; makeTestPdf.js: builds small test PDFs in memory
 ```

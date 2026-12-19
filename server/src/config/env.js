@@ -1,16 +1,26 @@
-import 'dotenv/config';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 
 // server/ folder, so relative paths in .env do not depend on where node was started.
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// Real environment variables, such as those set by a host, win over the file.
+dotenv.config({ path: path.join(serverRoot, '.env'), quiet: true });
 
 // Central place for reading environment variables, so the rest of the
 // code never touches process.env directly.
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 5000,
-  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  // Other origin that may call the API. In production the frontend has the same one.
+  clientUrl: process.env.CLIENT_URL || (process.env.NODE_ENV === 'production' ? false : 'http://localhost:5173'),
+  // How many proxies stand between users and this server (0 in development,
+  // usually 1 at a host). Too low: all users seem to have one address and share
+  // its rate limits. Too high: users can fake their address.
+  trustProxy: Number(process.env.TRUST_PROXY) || 0,
+  // The built frontend, served by this server in production.
+  clientDist: path.resolve(serverRoot, '..', 'client', 'dist'),
   mongodbUri: process.env.MONGODB_URI,
   // Used instead of whatever database name is in the URI, so data never
   // lands in Atlas's default "test" database by accident.
@@ -49,6 +59,11 @@ if (missing.length > 0) {
 // A short secret can be brute-forced, which would let anyone forge login tokens.
 if (env.jwtSecret.length < 32) {
   throw new Error('JWT_SECRET must be at least 32 characters long. See server/.env.example.');
+}
+
+// The example is public, so anyone could forge tokens signed with it.
+if (env.jwtSecret.startsWith('replace-with-')) {
+  throw new Error('JWT_SECRET is still the example value. Generate your own, see server/.env.example.');
 }
 
 export default env;

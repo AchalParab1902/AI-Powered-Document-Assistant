@@ -1,0 +1,28 @@
+# Render blueprint: one web service that runs the API and serves the frontend.
+# Steps: DOC/08-Deployment-Guide.md
+services:
+  - type: web
+    name: document-assistant
+    runtime: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    # Deploy by hand, so merging to main never changes the live app by itself.
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MONGODB_DB_NAME
+        value: doc-assistant-prod
+      - key: JWT_SECRET
+        generateValue: true
+      # Secrets: Render asks for these values. Never write them in this file.
+      - key: MONGODB_URI
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

@@ -1,0 +1,73 @@
+# Security Audit (Phase 16)
+
+Date: 19 December 2026. Scope: the whole repository and its Git history. This is a self-review during development, not an independent penetration test.
+
+Most points are checked automatically by `npm run release:check`, which runs the app in production mode. Run it before every release.
+
+## Found and fixed
+
+| Finding | Risk | Fix |
+|---|---|---|
+| The server accepted the example `JWT_SECRET` from `.env.example`, which is public | Anyone could forge a login for any user | The server refuses to start with it |
+| No limit on sign-in attempts | Password guessing | 20 failures per address in 15 minutes |
+| No limit on registrations and uploads | Bulk accounts, full storage, AI costs | 20 registrations per address and 30 uploads per user, per hour |
+| No security headers | Injected scripts, framing by other sites | `helmet` with a policy that only allows the app's own files |
+| Private answers could be cached | Data left in shared caches | `Cache-Control: no-store` on the API |
+
+## Checked
+
+| Area | Result |
+|---|---|
+| Secrets in the repository and its history | None. Only example values and test keys |
+| Secrets in the built frontend | None |
+| `.gitignore` | Covers `.env`, uploads, PDFs and builds |
+| Sign-in required | All 18 private routes return `401` without a token |
+| Separation of users | All 10 routes to another user's data return `404`; lists and totals show only own data |
+| AI tools | Read-only and fixed. The user comes from the login, never from the model |
+| Passwords | Hashed with bcrypt (cost 12), never returned. Unknown email and wrong password look the same |
+| Input | Types, lengths and ids are checked on every route. Database operators are refused |
+| Uploads | Size, type and PDF signature checked, stored under random names outside the public folder |
+| Errors | Internal details are hidden in production |
+| Frontend | Text is never inserted as HTML |
+| Packages | No known problems in production packages (`npm audit --omit=dev`) |
+
+**Validation library:** the phase plan suggests `zod` or `joi`. All routes were already validated by small tested functions in `utils/validators.js`, so these were kept instead of adding a package.
+
+## Accepted risks
+
+| Risk | Why it is accepted |
+|---|---|
+| The login token is kept in `localStorage`, where an injected script could read it | The content policy blocks foreign scripts and the app never renders HTML. `HttpOnly` cookies would be safer, but need protection against cross-site requests |
+| Signing out does not cancel the token on the server; it stays valid for up to 7 days | Normal for simple JWTs. Shorten `JWT_EXPIRES_IN` to reduce it |
+| Email addresses are not verified, and there is no password reset | Not part of version 1 |
+| Anyone can register and use the owner's OpenAI credit | Limited per user, but not in total. Set a spending limit in the OpenAI account |
+| A PDF can contain text that tries to steer the AI | The AI can only read the user's own data, so the worst result is a wrong answer to the person who uploaded it |
+| Document text goes to OpenAI | Needed for the app to work. Users are told at upload and in the chat |
+| `npm audit` reports two moderate problems in `nodemon` | Development only, not installed in production |
+
+## Acceptance criteria (SRS section 10)
+
+"Passed" means tested automatically with the real database and real vector search, and a fake OpenAI server.
+
+| # | Criterion | Status |
+|---|---|---|
+| 1 | Register and sign in | Passed |
+| 2 | Protected APIs reject unauthorized requests | Passed |
+| 3 | Upload PDFs | Passed |
+| 4 | Text is extracted and processed | Passed |
+| 5 | Processing status is shown | Passed |
+| 6 | Ask questions about documents | Passed |
+| 7 | Answers are based on the document | **Open**: needs a test with the real AI model |
+| 8 | AI says when information is missing | **Open**: needs a test with the real AI model |
+| 9 | Sources are shown | Passed |
+| 10 | Chat history is saved | Passed |
+| 11 | Users cannot access others' data | Passed |
+| 12 | Function calling through approved functions | Passed |
+| 13 | The agent selects the right tools | **Open**: needs a test with the real AI model |
+| 14 | Errors are handled | Passed |
+
+To close 7, 8 and 13, add `OPENAI_API_KEY` to `server/.env` and:
+
+1. Run `npm run ai:ping` in `server`. It shows which tool the model picks for five sample questions (13).
+2. Upload a PDF you know. Ask questions it answers and check the cited pages (7).
+3. Ask questions it does not answer. The reply should say that the information was not found (8).
