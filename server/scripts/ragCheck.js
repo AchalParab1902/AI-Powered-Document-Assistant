@@ -5,16 +5,16 @@
 // The fake embeddings count words, so texts that share words are "similar".
 // That proves the plumbing, not how well the real model answers.
 import fs from 'node:fs';
-import http from 'node:http';
 import app from '../src/app.js';
 import env from '../src/config/env.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
-import { Document, DocumentChunk, EMBEDDING_DIMENSIONS, User } from '../src/models/index.js';
+import { Document, DocumentChunk, User } from '../src/models/index.js';
 import { signToken } from '../src/services/authService.js';
 import { getStoredFilePath } from '../src/services/documentService.js';
 import { waitForIdle } from '../src/services/documentProcessor.js';
 import { buildQuestionPrompt, MAX_EXCERPTS, mergeResults, NOT_FOUND_REPLY, resolveCitations } from '../src/services/ragService.js';
 import { searchChunks } from '../src/services/vectorService.js';
+import { embed, startFakeRagAi, waitUntilSearchable } from './lib/fakeRagAi.js';
 import { makeTestPdf } from './lib/makeTestPdf.js';
 
 let failures = 0;
@@ -23,39 +23,10 @@ function check(label, passed, detail = '') {
   if (!passed) failures += 1;
 }
 
-function embed(text) {
-  const vector = new Array(EMBEDDING_DIMENSIONS).fill(0);
-  for (const word of text.toLowerCase().match(/[a-z]{4,}/g) ?? ['none']) {
-    let hash = 7;
-    for (const char of word) hash = (hash * 31 + char.charCodeAt(0)) % 1_000_003;
-    vector[hash % EMBEDDING_DIMENSIONS] += 1;
-  }
-  return vector;
-}
-
-let chatRequests = [];
-let answer = () => 'Answer [S1].';
-const fake = http.createServer((req, res) => {
-  let raw = '';
-  req.on('data', (chunk) => (raw += chunk));
-  req.on('end', () => {
-    const body = JSON.parse(raw);
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    if (req.url.endsWith('/embeddings')) {
-      return res.end(JSON.stringify({ model: body.model, data: body.input.map((t, index) => ({ index, embedding: embed(t) })) }));
-    }
-    chatRequests.push(body.messages);
-    return res.end(JSON.stringify({
-      model: 'fake-model',
-      choices: [{ index: 0, message: { role: 'assistant', content: answer() }, finish_reason: 'stop' }],
-      usage: { prompt_tokens: 1, completion_tokens: 1 },
-    }));
-  });
-});
-
 const stamp = Date.now();
 const emails = [`rag-check-a-${stamp}@example.com`, `rag-check-b-${stamp}@example.com`];
 let server;
+let fake;
 
 function unitChecks() {
   const excerpts = [{ pageNumber: 7 }, { pageNumber: 2 }, { pageNumber: 7 }];
@@ -78,8 +49,7 @@ function unitChecks() {
 async function main() {
   unitChecks();
 
-  await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve));
-  Object.assign(env, { openaiApiKey: 'sk-test-rag-not-a-real-key', openaiBaseUrl: `http://127.0.0.1:${fake.address().port}/v1`, aiMaxRetries: 0 });
+  fake = await startFakeRagAi(env);
   await connectDB();
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
@@ -113,35 +83,30 @@ async function main() {
   await waitForIdle();
 
   // Atlas adds new chunks to the index a few seconds after they are saved.
-  const started = Date.now();
-  const indexed = async (documentId, userId, expected) => {
-    const doc = await Document.findById(documentId);
-    const found = await searchChunks({ queryVector: embed('notice'), userId, documentId: doc._id, limit: 50 });
-    return found.length === expected;
-  };
-  while (!((await indexed(lease, alice._id, 10)) && (await indexed(other, alice._id, 1)) && (await indexed(bobs, bob._id, 1)))) {
-    if (Date.now() - started > 90_000) throw new Error('Chunks did not become searchable within 90 s. Run: npm run vector:index');
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  console.log(`      New chunks became searchable after about ${Math.round((Date.now() - started) / 1000)} s`);
+  const seconds = await waitUntilSearchable([
+    { documentId: lease, userId: alice._id, chunks: 10 },
+    { documentId: other, userId: alice._id, chunks: 1 },
+    { documentId: bobs, userId: bob._id, chunks: 1 },
+  ]);
+  console.log(`      New chunks became searchable after about ${seconds} s`);
 
   // Retrieval and answer
-  answer = () => 'Thirty days of notice are needed [S1].';
+  fake.answer = () => 'Thirty days of notice are needed [S1].';
   let r = await ask('alice', lease, { message: 'What written notice does termination require?' });
-  let prompt = chatRequests.at(-1).at(-1).content;
+  let prompt = fake.chatRequests.at(-1).at(-1).content;
   check('Search: the best matching page is the first excerpt', /<excerpt id="S1" page="2">\s*Termination requires thirty days/.test(prompt));
   check(`Search: at most ${MAX_EXCERPTS} excerpts are sent`, prompt.match(/<excerpt /g).length === MAX_EXCERPTS);
   check('Answer: reply shows the page number', r.status === 200 && r.json.data.reply === 'Thirty days of notice are needed (p. 2).', r.json.data?.reply);
   const [source] = r.json.data.sourceReferences;
   check('Answer: source has document, page and snippet', r.json.data.sourceReferences.length === 1 && source.documentId === lease && source.documentName === 'lease.pdf' && source.pageNumber === 2 && /thirty days/.test(source.chunkSnippet));
-  check('Prompt: rules demand answers from the excerpts only', chatRequests.at(-1)[0].role === 'system' && chatRequests.at(-1)[0].content.includes(NOT_FOUND_REPLY));
+  check('Prompt: rules demand answers from the excerpts only', fake.chatRequests.at(-1)[0].role === 'system' && fake.chatRequests.at(-1)[0].content.includes(NOT_FOUND_REPLY));
 
   // Isolation
   check('Isolation: no text from another document or user in the prompt', !/SECRETOTHER|SECRETBOB/.test(prompt));
   const bobDoc = await Document.findById(bobs);
   const stolen = await searchChunks({ queryVector: embed('termination notice'), userId: alice._id, documentId: bobDoc._id, limit: 10 });
   check("Isolation: searching another user's document finds nothing", stolen.length === 0);
-  const before = chatRequests.length;
+  const before = fake.chatRequests.length;
   r = await ask('alice', bobs, { message: 'Termination notice?' });
   check("Isolation: asking about another user's document returns 404", r.status === 404);
   r = await ask(null, lease, { message: 'hi' });
@@ -150,19 +115,19 @@ async function main() {
   check('Malformed document id returns 404', r.status === 404);
   r = await ask('alice', lease, { message: ' ' });
   check('Blank question returns 400', r.status === 400);
-  check('Rejected requests never reach the AI provider', chatRequests.length === before);
+  check('Rejected requests never reach the AI provider', fake.chatRequests.length === before);
 
   // Not found, follow-ups
-  answer = () => NOT_FOUND_REPLY;
+  fake.answer = () => NOT_FOUND_REPLY;
   r = await ask('alice', lease, { message: 'Who won the football match?' });
   check('Not found: reply passed on without any sources', r.json.data.reply === NOT_FOUND_REPLY && r.json.data.sourceReferences.length === 0);
 
-  answer = () => 'Nine hundred euros [S2].';
+  fake.answer = () => 'Nine hundred euros [S2].';
   const history = [{ role: 'user', content: 'Tell me about the monthly rent amount' }, { role: 'assistant', content: 'It is in the lease (p. 1).' }];
   r = await ask('alice', lease, { message: 'And how much?', history });
-  prompt = chatRequests.at(-1).at(-1).content;
+  prompt = fake.chatRequests.at(-1).at(-1).content;
   check('Follow-up: the previous question helps to find the right page', /<excerpt id="S[12]" page="1">/.test(prompt));
-  check('Follow-up: earlier messages are sent to the model', chatRequests.at(-1).map((m) => m.role).join() === 'system,user,assistant,user');
+  check('Follow-up: earlier messages are sent to the model', fake.chatRequests.at(-1).map((m) => m.role).join() === 'system,user,assistant,user');
 
   // Documents that cannot be searched
   await Document.updateOne({ _id: other }, { status: 'Processing' });
@@ -195,7 +160,7 @@ main()
       console.error(`Cleanup skipped: ${err.message}`);
     }
     server?.close();
-    fake.close();
+    fake?.close();
     await disconnectDB();
     console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`);
     process.exit(failures === 0 ? 0 : 1);

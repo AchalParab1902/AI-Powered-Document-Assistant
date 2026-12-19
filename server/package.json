@@ -14,6 +14,7 @@
     "docs:reindex": "node scripts/reindexDocuments.js",
     "vector:index": "node scripts/vectorIndex.js",
     "rag:check": "node scripts/ragCheck.js",
+    "session:check": "node scripts/sessionCheck.js",
     "chunk:check": "node scripts/chunkCheck.js",
     "pdf:check": "node scripts/pdfCheck.js",
     "ai:check": "node scripts/aiCheck.js",

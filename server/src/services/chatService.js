@@ -28,7 +28,7 @@ export function trimHistory(history) {
 }
 
 // General chat without document context. Nothing is stored: the caller sends
-// the earlier messages along. Phase 13 replaces that with saved sessions.
+// the earlier messages along. Saved conversations are in sessionService.js.
 export async function simpleChat({ message, history = [] }) {
   return generateChat({
     messages: [

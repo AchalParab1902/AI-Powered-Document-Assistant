@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, FileQuestion, FileText, Loader2, MessagesSquare, Upload } from 'lucide-react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { MessagesSquare, Upload } from 'lucide-react';
 import { getApiError } from '../api/client';
-import { getDocument, listDocuments } from '../api/documents';
-import ChatWindow from '../components/chat/ChatWindow';
-import StatusBadge from '../components/StatusBadge';
+import { listDocuments } from '../api/documents';
+import Conversation from '../components/chat/Conversation';
 import FormAlert from '../components/FormAlert';
 import Button from '../components/ui/Button';
 import { formatBytes, formatUploadDate } from '../utils/format';
@@ -92,105 +91,14 @@ function DocumentPicker() {
   );
 }
 
-/* ---------- Conversation (/chat/:documentId) ---------- */
-
-// Why the chat box is switched off, or '' when the document is ready.
-function getDisabledReason(document) {
-  if (document.status === 'Ready') return '';
-  if (document.status === 'Failed') {
-    return `This document could not be processed, so chat is unavailable. ${document.errorMessage ?? ''}`;
-  }
-  return 'Reading this document’s text. This page updates automatically when it is ready.';
-}
-
-function Conversation({ documentId }) {
-  const [docState, setDocState] = useState({ loading: true, error: '', notFound: false, document: null });
-  useEffect(() => {
-    let active = true;
-    setDocState({ loading: true, error: '', notFound: false, document: null });
-    getDocument(documentId)
-      .then((document) => active && setDocState({ loading: false, error: '', notFound: false, document }))
-      .catch((err) => {
-        if (!active) return;
-        if (err.response?.status === 404) setDocState({ loading: false, error: '', notFound: true, document: null });
-        else setDocState({ loading: false, error: getApiError(err).message, notFound: false, document: null });
-      });
-    return () => {
-      active = false;
-    };
-  }, [documentId]);
-
-  // While the document is still being processed, check its status every few seconds.
-  const isProcessing = docState.document?.status === 'Processing';
-  useEffect(() => {
-    if (!isProcessing) return undefined;
-    const timer = setInterval(() => {
-      getDocument(documentId)
-        .then((document) => setDocState((prev) => ({ ...prev, document })))
-        .catch(() => {}); // keep showing the last known state
-    }, 2500);
-    return () => clearInterval(timer);
-  }, [isProcessing, documentId]);
-
-  const { document } = docState;
-
-  if (docState.loading) {
-    return (
-      <div className="card h-[calc(100dvh-10rem)] flex items-center justify-center text-ink-400" role="status">
-        <Loader2 className="w-6 h-6 animate-spin" />
-        <span className="sr-only">Loading document…</span>
-      </div>
-    );
-  }
-
-  if (docState.notFound || docState.error) {
-    return (
-      <div className="card px-6 py-16 text-center">
-        <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-50 ring-1 ring-amber-100 flex items-center justify-center">
-          <FileQuestion className="w-6 h-6 text-amber-600" />
-        </div>
-        <h1 className="mt-4 text-[15px] font-semibold text-ink-900">
-          {docState.notFound ? 'Document not found' : 'Could not load this document'}
-        </h1>
-        <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">
-          {docState.notFound ? 'It may have been deleted, or the link is incorrect.' : docState.error}
-        </p>
-        <Button to="/chat" variant="secondary" icon={ArrowLeft} className="mt-6">
-          Choose another document
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="card overflow-hidden flex flex-col h-[calc(100dvh-8rem)] lg:h-[calc(100dvh-10rem)] min-h-[480px]">
-      {/* Header */}
-      <div className="px-4 sm:px-5 h-16 flex items-center justify-between gap-3 border-b border-ink-100 bg-white">
-        <div className="flex items-center gap-3 min-w-0">
-          <Button to="/chat" variant="ghost" size="icon" icon={ArrowLeft} aria-label="Back to documents" title="Back to documents" />
-          <span className="hidden sm:flex w-9 h-9 rounded-lg bg-red-50 ring-1 ring-inset ring-red-100 items-center justify-center flex-shrink-0">
-            <FileText className="w-4 h-4 text-red-600" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-sm font-semibold text-ink-900 truncate" title={document.originalName}>
-              {document.originalName}
-            </h1>
-            <p className="text-xs text-ink-500 truncate">
-              {formatBytes(document.size)}
-              {document.pageCount > 0 && ` · ${document.pageCount} pages`}
-            </p>
-          </div>
-        </div>
-        <StatusBadge status={document.status} />
-      </div>
-
-      {/* key: each document gets its own conversation */}
-      <ChatWindow key={document.id} documentId={document.id} disabledReason={getDisabledReason(document)} />
-    </div>
-  );
-}
-
+// /chat: pick a document. /chat/:documentId: new chat. /chat/sessions/:sessionId: saved chat.
 export default function ChatPage() {
-  const { documentId } = useParams();
-  return documentId ? <Conversation documentId={documentId} /> : <DocumentPicker />;
+  const { documentId, sessionId } = useParams();
+  const location = useLocation();
+  if (!documentId && !sessionId) return <DocumentPicker />;
+
+  // Every visit to a new chat starts an empty one. When it gets saved its
+  // address changes, and Conversation passes its key along to stay in place.
+  const key = location.state?.conversationKey ?? (sessionId ? `session:${sessionId}` : `new:${location.key}`);
+  return <Conversation key={key} conversationKey={key} sessionId={sessionId} documentId={documentId} />;
 }

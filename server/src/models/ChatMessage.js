@@ -51,9 +51,27 @@ const chatMessageSchema = new mongoose.Schema(
       type: [sourceReferenceSchema],
       default: [],
     },
+    // The answer was cut off at the output limit.
+    truncated: {
+      type: Boolean,
+      default: false,
+    },
   },
-  // Messages are never edited, so only createdAt is kept.
-  { timestamps: { createdAt: true, updatedAt: false } },
+  {
+    // Messages are never edited, so only createdAt is kept.
+    timestamps: { createdAt: true, updatedAt: false },
+    toJSON: {
+      // Shape sent to clients: { id, sessionId, role, content, sourceReferences,
+      // truncated, createdAt }.
+      transform: (doc, ret) => {
+        ret.id = String(ret._id);
+        delete ret._id;
+        delete ret.__v;
+        delete ret.userId;
+        return ret;
+      },
+    },
+  },
 );
 
 // Replay a conversation in order.

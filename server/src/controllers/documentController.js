@@ -1,18 +1,9 @@
 import { Document, DOCUMENT_STATUS } from '../models/index.js';
 import { sendSuccess } from '../utils/apiResponse.js';
+import { parsePagination } from '../utils/pagination.js';
 import { removeUploadedFile } from '../middlewares/uploadMiddleware.js';
 import { deleteDocumentCompletely, findOwnedDocument } from '../services/documentService.js';
 import { enqueueDocument } from '../services/documentProcessor.js';
-
-const DEFAULT_PAGE_SIZE = 20;
-const MAX_PAGE_SIZE = 50;
-
-// Reads ?page= and ?limit= safely: bad or missing values fall back to defaults.
-function parsePagination(query) {
-  const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
-  const limit = Math.min(MAX_PAGE_SIZE, Math.max(1, Number.parseInt(query.limit, 10) || DEFAULT_PAGE_SIZE));
-  return { page, limit };
-}
 
 // POST /api/documents/upload  (multipart/form-data, field "file")
 // uploadPdf has already validated and saved the file to req.file.

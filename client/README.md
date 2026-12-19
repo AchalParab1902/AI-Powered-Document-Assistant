@@ -19,5 +19,7 @@ This is the frontend Single Page Application (SPA) for the **AI-Powered Document
 - `/login`: User Authentication Sign-In.
 - `/register`: New Account Registration.
 - `/chat`: Choose a processed document.
-- `/chat/:documentId`: Ask questions about the document. Answers show the pages they came from.
+- `/chat/:documentId`: Start a new conversation about a document. Answers show the pages they came from.
+- `/chat/sessions/:sessionId`: A saved conversation: read it again or continue it. A new conversation moves here after its first answer.
+- `/history`: All saved conversations, most recently used first, with delete.
 - `*`: 404 Not Found Page.

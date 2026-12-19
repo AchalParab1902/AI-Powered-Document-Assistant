@@ -7,6 +7,7 @@ import { LogoMark } from './ui/Logo';
 
 function pageTitle(pathname) {
   if (pathname.startsWith('/chat')) return 'Chat';
+  if (pathname.startsWith('/history')) return 'History';
   return 'Overview';
 }
 
@@ -54,8 +55,9 @@ export default function MainLayout() {
           </div>
         </header>
 
-        {/* key restarts the entrance animation on every page change */}
-        <main key={pathname} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 animate-fade-up">
+        {/* key restarts the entrance animation on every page change. Conversations
+            share one: a new chat changes its address when it is saved. */}
+        <main key={pathname.startsWith('/chat/') ? '/chat/' : pathname} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 animate-fade-up">
           <Outlet />
         </main>
       </div>

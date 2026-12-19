@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { FileText, HardDrive, LayoutDashboard, MessagesSquare, Plus, X } from 'lucide-react';
+import { FileText, HardDrive, History, LayoutDashboard, MessageSquareText, MessagesSquare, Plus, X } from 'lucide-react';
+import { listSessions, SESSIONS_CHANGED_EVENT, sessionPath } from '../api/chat';
 import { DOCUMENTS_CHANGED_EVENT, getDocumentStats, listDocuments } from '../api/documents';
 import { formatBytes } from '../utils/format';
 import Logo from './ui/Logo';
@@ -9,6 +10,7 @@ import Button from './ui/Button';
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, match: (path) => path === '/' || path === '/dashboard' },
   { to: '/chat', label: 'Chat', icon: MessagesSquare, match: (path) => path.startsWith('/chat') },
+  { to: '/history', label: 'History', icon: History, match: (path) => path === '/history' },
 ];
 
 const STATUS_DOT = { Ready: 'bg-emerald-500', Processing: 'bg-amber-400', Failed: 'bg-red-500' };
@@ -39,9 +41,37 @@ function useLibrarySummary() {
   return { recent, stats };
 }
 
+// The most recently used conversations. A deleted document changes nothing here.
+function useRecentSessions() {
+  const [sessions, setSessions] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    const load = () => {
+      listSessions({ limit: 6 })
+        .then((result) => active && setSessions(result.sessions))
+        .catch(() => {}); // A shortcut panel; the History page reports errors.
+    };
+    load();
+    window.addEventListener(SESSIONS_CHANGED_EVENT, load);
+    return () => {
+      active = false;
+      window.removeEventListener(SESSIONS_CHANGED_EVENT, load);
+    };
+  }, []);
+
+  return sessions;
+}
+
+const recentLinkClass = ({ isActive }) =>
+  `flex items-center gap-2.5 px-3 h-9 rounded-lg text-[13px] transition ${
+    isActive ? 'bg-ink-100 text-ink-900 font-medium' : 'text-ink-600 hover:bg-ink-100/70 hover:text-ink-900'
+  }`;
+
 function SidebarContent({ onNavigate }) {
   const { pathname } = useLocation();
   const { recent, stats } = useLibrarySummary();
+  const sessions = useRecentSessions();
 
   return (
     <div className="h-full flex flex-col">
@@ -80,9 +110,27 @@ function SidebarContent({ onNavigate }) {
         </ul>
       </nav>
 
-      <div className="px-3 pt-7 flex-1 min-h-0 flex flex-col">
+      <div className="px-3 mt-6 flex-1 min-h-0 overflow-y-auto scroll-thin">
+        {sessions.length > 0 && (
+          <nav className="mb-6" aria-label="Recent conversations">
+            <p className="px-2 mb-2 text-[11px] font-semibold text-ink-400 uppercase tracking-[0.08em]">Recent conversations</p>
+            <ul className="space-y-0.5">
+              {sessions.map((s) => (
+                <li key={s.id}>
+                  <NavLink to={sessionPath(s.id)} onClick={onNavigate} className={recentLinkClass}>
+                    <MessageSquareText className="w-4 h-4 text-ink-400 flex-shrink-0" aria-hidden="true" />
+                    <span className="flex-1 min-w-0 truncate" title={s.title}>
+                      {s.title}
+                    </span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+
         <p className="px-2 mb-2 text-[11px] font-semibold text-ink-400 uppercase tracking-[0.08em]">Recent documents</p>
-        <ul className="space-y-0.5 overflow-y-auto scroll-thin -mx-1 px-1">
+        <ul className="space-y-0.5">
           {recent.length === 0 ? (
             <li className="px-3 py-3 text-xs text-ink-400 leading-relaxed">Documents you upload will appear here.</li>
           ) : (
@@ -104,11 +152,7 @@ function SidebarContent({ onNavigate }) {
                     <NavLink
                       to={`/chat/${doc.id}`}
                       onClick={onNavigate}
-                      className={({ isActive }) =>
-                        `flex items-center gap-2.5 px-3 h-9 rounded-lg text-[13px] transition ${
-                          isActive ? 'bg-ink-100 text-ink-900 font-medium' : 'text-ink-600 hover:bg-ink-100/70 hover:text-ink-900'
-                        }`
-                      }
+                      className={recentLinkClass}
                     >
                       {inner}
                     </NavLink>

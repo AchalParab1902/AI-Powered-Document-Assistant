@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import mongoose from 'mongoose';
 import env from '../config/env.js';
-import { Document, DocumentChunk } from '../models/index.js';
+import { ChatSession, Document, DocumentChunk } from '../models/index.js';
 import ApiError from '../utils/ApiError.js';
 
 // Full path of a stored PDF. Only the file name is kept in the database, and
@@ -25,12 +25,18 @@ export async function findOwnedDocument(documentId, userId) {
 }
 
 // Removes a document everywhere: its chunks and embeddings, its record, then the file.
+// Conversations about it are kept, readable but closed to new questions.
 // Chunks go first so no searchable text is left behind if a later step fails.
 export async function deleteDocumentCompletely(document) {
   await DocumentChunk.deleteMany({ documentId: document._id, userId: document.userId });
   await Document.deleteOne({ _id: document._id, userId: document.userId });
   // Again, in case background processing saved more chunks between the two steps.
   await DocumentChunk.deleteMany({ documentId: document._id, userId: document.userId });
+  await ChatSession.updateMany(
+    { userId: document.userId, relatedDocumentIds: document._id },
+    { $pull: { relatedDocumentIds: document._id } },
+    { timestamps: false }, // not activity, so keep the order of the list
+  );
 
   try {
     await fs.promises.rm(getStoredFilePath(document.storedFileReference), { force: true });

@@ -39,6 +39,27 @@ export function validateLogin({ email, password } = {}) {
   return errors;
 }
 
+// Returns what is wrong with a chat message's text, or null.
+function messageProblem(text, maxLength) {
+  if (!isString(text) || text.trim().length === 0) return 'Message is required';
+  if (text.trim().length > maxLength) return `Message cannot exceed ${maxLength} characters`;
+  return null;
+}
+
+export function validateSessionMessage({ content } = {}, { maxLength }) {
+  const problem = messageProblem(content, maxLength);
+  return problem ? { content: problem } : {};
+}
+
+export function validateNewSession({ documentId, title } = {}) {
+  const errors = {};
+  if (!isString(documentId) || documentId.length === 0) errors.documentId = 'documentId is required';
+  if (title !== undefined && (!isString(title) || title.trim().length > 120)) {
+    errors.title = 'Title must be text of at most 120 characters';
+  }
+  return errors;
+}
+
 // Only user and assistant turns are accepted: a "system" message from the
 // client could replace the app's own instructions to the model.
 const HISTORY_ROLES = ['user', 'assistant'];
@@ -46,11 +67,8 @@ const HISTORY_ROLES = ['user', 'assistant'];
 export function validateChatMessage({ message, history } = {}, { maxLength }) {
   const errors = {};
 
-  if (!isString(message) || message.trim().length === 0) {
-    errors.message = 'Message is required';
-  } else if (message.trim().length > maxLength) {
-    errors.message = `Message cannot exceed ${maxLength} characters`;
-  }
+  const problem = messageProblem(message, maxLength);
+  if (problem) errors.message = problem;
 
   if (history !== undefined) {
     const valid =
