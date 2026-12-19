@@ -38,3 +38,26 @@ export function validateLogin({ email, password } = {}) {
   if (!isString(password) || password.length === 0) errors.password = 'Password is required';
   return errors;
 }
+
+// Only user and assistant turns are accepted: a "system" message from the
+// client could replace the app's own instructions to the model.
+const HISTORY_ROLES = ['user', 'assistant'];
+
+export function validateSimpleChat({ message, history } = {}, { maxLength }) {
+  const errors = {};
+
+  if (!isString(message) || message.trim().length === 0) {
+    errors.message = 'Message is required';
+  } else if (message.trim().length > maxLength) {
+    errors.message = `Message cannot exceed ${maxLength} characters`;
+  }
+
+  if (history !== undefined) {
+    const valid =
+      Array.isArray(history) &&
+      history.every((m) => HISTORY_ROLES.includes(m?.role) && isString(m.content) && m.content.trim().length > 0);
+    if (!valid) errors.history = 'History must be a list of user and assistant messages';
+  }
+
+  return errors;
+}

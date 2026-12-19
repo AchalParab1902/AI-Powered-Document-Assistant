@@ -13,6 +13,7 @@
     "docs:check": "node scripts/docsCheck.js",
     "pdf:check": "node scripts/pdfCheck.js",
     "ai:check": "node scripts/aiCheck.js",
+    "chat:check": "node scripts/chatCheck.js",
     "ai:ping": "node scripts/aiPing.js"
   },
   "engines": {

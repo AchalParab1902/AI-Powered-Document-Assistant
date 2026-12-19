@@ -18,5 +18,6 @@ This is the frontend Single Page Application (SPA) for the **AI-Powered Document
 - `/` or `/dashboard`: Main Document Management Dashboard.
 - `/login`: User Authentication Sign-In.
 - `/register`: New Account Registration.
-- `/chat/:documentId`: Interactive Document Q&A (RAG Chat with Citations).
+- `/chat`: Choose a processed document.
+- `/chat/:documentId`: AI chat. General conversation for now; answers from the document with citations come in Phase 12.
 - `*`: 404 Not Found Page.
