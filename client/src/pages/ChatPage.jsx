@@ -185,7 +185,7 @@ function Conversation({ documentId }) {
       </div>
 
       {/* key: each document gets its own conversation */}
-      <ChatWindow key={document.id} disabledReason={getDisabledReason(document)} />
+      <ChatWindow key={document.id} documentId={document.id} disabledReason={getDisabledReason(document)} />
     </div>
   );
 }

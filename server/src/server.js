@@ -3,6 +3,7 @@ import env from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { resumePendingDocuments } from './services/documentProcessor.js';
 import { isAiConfigured } from './services/aiService.js';
+import { ensureVectorIndex } from './services/vectorService.js';
 
 async function start() {
   // Connect to the database first: no point accepting requests without it.
@@ -11,6 +12,14 @@ async function start() {
   // Finish any uploads that were still being processed when the server last stopped.
   const resumed = await resumePendingDocuments();
   if (resumed > 0) console.log(`Resuming processing of ${resumed} document(s)`);
+
+  // Like the regular indexes, created automatically in development only; in
+  // production run `npm run vector:index` once. The server still starts without it.
+  if (!env.isProduction) {
+    ensureVectorIndex()
+      .then((created) => created && console.log('Vector search index created; Atlas is building it'))
+      .catch((err) => console.warn(`Could not check the vector search index: ${err.message}`));
+  }
 
   if (isAiConfigured()) {
     console.log(`AI: OpenAI, model ${env.openaiChatModel}`);

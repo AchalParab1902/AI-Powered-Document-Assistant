@@ -10,6 +10,7 @@ Requires Node.js 22.13 or newer (for `pdfjs-dist`).
 cd server
 npm install
 cp .env.example .env   # then fill in MONGODB_URI and JWT_SECRET
+npm run vector:index   # creates the Atlas Vector Search index (first time only)
 npm run db:check       # checks the Atlas connection, indexes and models
 npm run auth:check     # checks register / login / me end to end
 npm run ai:ping        # optional: one real OpenAI call to test OPENAI_API_KEY
@@ -43,6 +44,8 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run pdf:check` | Run 11 text-extraction checks on PDFs generated in memory. Needs no database or `.env` values beyond the required ones |
 | `npm run ai:check` | Run 36 AI checks against a fake OpenAI server: replies, error mapping, retries, timeouts, the `/api/ai` routes, rate limiting, and that the key never reaches logs. Uses no real key and costs nothing |
 | `npm run chat:check` | Run 20 checks on `/api/chat/simple` against a fake OpenAI server: conversation order, input validation, history limits, errors and rate limiting (temporary users, always deleted) |
+| `npm run rag:check` | Run 24 checks on question answering with real Atlas Vector Search and a fake OpenAI server: retrieval, citations, user isolation, follow-ups and errors (temporary users, always deleted) |
+| `npm run vector:index` | Create the Atlas Vector Search index if it is missing and wait until it is ready |
 | `npm run ai:ping` | Send one short prompt and one embedding request to the real OpenAI API with your `OPENAI_API_KEY` and print the reply, model, tokens and time (costs a fraction of a cent) |
 
 ## Authentication
@@ -143,14 +146,34 @@ Provider errors become clear messages with a code in `error.details.code`:
 
 | Method | Endpoint | Body | Success |
 |---|---|---|---|
+| `POST` | `/api/chat/documents/:documentId` | `{ message, history? }` | `200` `{ reply, sourceReferences, model, finishReason, usage }` |
 | `POST` | `/api/chat/simple` | `{ message, history? }` | `200` `{ reply, model, finishReason, usage }` |
 
-Needs a Bearer token and allows 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
+Both need a Bearer token and together allow 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
 
-- **General chat only.** The model gets no document content yet, and the system prompt tells it to say so rather than guess. Phase 12 adds answers from documents.
+- **`/simple` is general chat.** The model gets no document content, and the system prompt tells it to say so rather than guess. The app itself uses the document route.
 - **Nothing is stored.** The client sends earlier messages as `history`: `[{ role: "user" | "assistant", content }]`, oldest first. Phase 13 replaces this with saved sessions.
 - **Limits:** `message` is at most 4000 characters. Only the newest 10 history messages, up to 20,000 characters in total, are sent to the model. `system` messages from the client are rejected with `400`.
 - `finishReason: "length"` means the reply was cut off at the output limit.
+
+### Answers from documents (RAG)
+
+`services/ragService.js` handles each question:
+
+1. **Check:** the document must belong to the user (otherwise `404`) and be `Ready` (otherwise `409`).
+2. **Search:** the question is turned into an embedding, and `services/vectorService.js` finds the closest chunks with Atlas `$vectorSearch`, filtered by `userId` and `documentId`. For follow-up questions, a second search includes the previous question. At most 6 chunks are used.
+3. **Answer:** the model gets those chunks as numbered excerpts and must use nothing else. If they do not contain the answer, it replies "I could not find this information in the uploaded document."
+4. **Citations:** the model marks each statement with an excerpt id, which becomes a page number in the reply. `sourceReferences` lists only the pages actually cited: `[{ documentId, documentName, pageNumber, chunkSnippet }]`.
+
+| Code (`409`) | When |
+|---|---|
+| `DOCUMENT_NOT_READY` | Still processing, or failed |
+| `NOT_INDEXED` | Atlas has not indexed the new chunks yet (normally a few seconds), or the index is missing |
+| `NO_CHUNKS` | Uploaded before Phase 11. Run `npm run docs:reindex` or upload it again |
+
+**Vector index:** `vector_index` on `documentchunks.embedding` (1536 dimensions, cosine). It is created on startup in development; in production run `npm run vector:index` once.
+
+**Limitation:** answers are based on a few passages, so questions about a whole long document, such as a full summary, are only partly covered.
 
 ## Folder structure
 
@@ -163,7 +186,7 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService; later vector search
+├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService, ragService, vectorService
 ├── models/            # Mongoose schemas (import from models/index.js)
 ├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit (rateLimitPerUser)
 └── utils/             # ApiError, response helpers, input validators
@@ -175,6 +198,8 @@ scripts/
 ├── chunkCheck.js      # npm run chunk:check
 ├── pdfCheck.js        # npm run pdf:check
 ├── aiCheck.js         # npm run ai:check (fake OpenAI server)
+├── vectorIndex.js     # npm run vector:index
+├── ragCheck.js        # npm run rag:check
 ├── chatCheck.js       # npm run chat:check (fake OpenAI server)
 ├── aiPing.js          # npm run ai:ping (real OpenAI call)
 └── lib/               # fakeEmbeddings.js: fake OpenAI embeddings; makeTestPdf.js: builds small test PDFs in memory
@@ -192,7 +217,7 @@ Defined in `src/models/`, following [DOC/04-Database-Design.md](../DOC/04-Databa
 | `ChatSession` | `chatsessions` | `userId, updatedAt` | `relatedDocumentIds` is an array, though v1 uses one document |
 | `ChatMessage` | `chatmessages` | `sessionId, createdAt` | `role`: user / assistant / system; `sourceReferences` holds citations |
 
-Every query on documents, chunks, sessions or messages must include the owner's `userId`. The Atlas Vector Search index on `embedding` is created in Phase 12.
+Every query on documents, chunks, sessions or messages must include the owner's `userId`. The Atlas Vector Search index on `embedding` is created by `services/vectorService.js`.
 
 ## Response format
 

@@ -19,5 +19,5 @@ This is the frontend Single Page Application (SPA) for the **AI-Powered Document
 - `/login`: User Authentication Sign-In.
 - `/register`: New Account Registration.
 - `/chat`: Choose a processed document.
-- `/chat/:documentId`: AI chat. General conversation for now; answers from the document with citations come in Phase 12.
+- `/chat/:documentId`: Ask questions about the document. Answers show the pages they came from.
 - `*`: 404 Not Found Page.

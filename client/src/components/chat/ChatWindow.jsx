@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Info, Sparkles } from 'lucide-react';
-import { sendSimpleMessage } from '../../api/chat';
+import { askDocument } from '../../api/chat';
 import { getApiError } from '../../api/client';
 import useAuth from '../../context/useAuth';
 import { initials } from '../../utils/format';
@@ -8,12 +8,12 @@ import { useToast } from '../ui/Toast';
 import ChatInputBox from './ChatInputBox';
 import MessageBubble, { AssistantAvatar } from './MessageBubble';
 
-// General prompts only: the AI cannot read the document until Phase 12.
+// Specific questions work best: each answer is based on a few matching passages.
 const SUGGESTIONS = [
-  'What should I look for when reviewing a contract?',
-  'Explain what an indemnity clause is in simple words',
-  'How do I write a good summary of a long report?',
-  'What can you help me with?',
+  'What is the main purpose of this document?',
+  'What are the key dates and deadlines?',
+  'Which people or organisations are mentioned?',
+  'Are there any costs, fees or penalties?',
 ];
 
 function TypingIndicator() {
@@ -32,7 +32,7 @@ function TypingIndicator() {
 // Message list and composer. The conversation lives in this component only, so
 // it is lost on leaving the page until Phase 13 saves it.
 // disabledReason: text explaining why chatting is unavailable, if it is.
-export default function ChatWindow({ disabledReason = '' }) {
+export default function ChatWindow({ documentId, disabledReason = '' }) {
   const { user } = useAuth();
   const toast = useToast();
   const [messages, setMessages] = useState([]);
@@ -61,11 +61,11 @@ export default function ChatWindow({ disabledReason = '' }) {
     setMessages((prev) => [...prev, question]);
     setThinking(true);
     try {
-      const { reply, finishReason } = await sendSimpleMessage({ message: content, history, signal: controller.signal });
+      const { reply, sourceReferences, finishReason } = await askDocument({ documentId, message: content, history, signal: controller.signal });
       if (controller.signal.aborted) return;
       setMessages((prev) => [
         ...prev,
-        { id: crypto.randomUUID(), role: 'assistant', content: reply, truncated: finishReason === 'length' },
+        { id: crypto.randomUUID(), role: 'assistant', content: reply, sources: sourceReferences, truncated: finishReason === 'length' },
       ]);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -90,9 +90,9 @@ export default function ChatWindow({ disabledReason = '' }) {
               <span className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center shadow-brand">
                 <Sparkles className="w-5 h-5" aria-hidden="true" />
               </span>
-              <h2 className="mt-4 text-lg font-semibold text-ink-900">Chat with the AI assistant</h2>
+              <h2 className="mt-4 text-lg font-semibold text-ink-900">Ask about this document</h2>
               <p className="mt-1.5 text-sm text-ink-500 max-w-md mx-auto">
-                Ask general questions for now. The assistant can't read this document yet; answers from its pages are coming soon.
+                Answers come only from the document's content and show the pages they are based on.
               </p>
               {!disabled && (
                 <div className="mt-8 grid sm:grid-cols-2 gap-2.5 text-left">
@@ -136,11 +136,11 @@ export default function ChatWindow({ disabledReason = '' }) {
           onSend={send}
           disabled={disabled}
           busy={thinking}
-          placeholder={disabled ? 'Unavailable until the document is ready' : 'Type a message…'}
+          placeholder={disabled ? 'Unavailable until the document is ready' : 'Ask a question about this document…'}
         />
         <p className="mt-2 text-center text-[11px] text-ink-400">
           <span className="hidden sm:inline">Enter to send · Shift + Enter for a new line · </span>
-          Messages are sent to the configured AI provider. AI can make mistakes.
+          Questions and document passages are sent to the AI provider. Check important answers.
         </p>
       </div>
     </>

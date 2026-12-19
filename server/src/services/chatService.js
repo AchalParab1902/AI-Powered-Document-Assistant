@@ -4,14 +4,14 @@ import { generateChat } from './aiService.js';
 export const MAX_MESSAGE_LENGTH = 4000;
 export const MAX_HISTORY_MESSAGES = 10;
 export const MAX_HISTORY_CHARS = 20_000;
-const MAX_OUTPUT_TOKENS = 800;
+export const MAX_OUTPUT_TOKENS = 800;
 
-// The model cannot see PDFs until Phase 12, so it must say so instead of
-// inventing an answer about a document it has not read.
+// This chat gets no document content (ragService.js does that), so the model
+// must say so instead of inventing an answer about a document.
 export const SIMPLE_CHAT_SYSTEM_PROMPT = [
   'You are DocuMind AI, a helpful assistant inside an app where users upload PDF documents.',
-  'Right now you can only have a general conversation: you have no access to the content of any of the user\'s documents.',
-  'If the user asks about a document, say clearly that you cannot read their documents yet, and never guess or invent what one contains. You may offer to help with text they paste into the chat.',
+  'In this chat you can only have a general conversation: you have no access to the content of any of the user\'s documents.',
+  'If the user asks about a document, say clearly that you cannot read their documents in this chat, and never guess or invent what one contains. You may offer to help with text they paste into the chat.',
   'Answer clearly and concisely, in plain text without Markdown formatting.',
 ].join(' ');
 

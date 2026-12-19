@@ -43,7 +43,7 @@ export function validateLogin({ email, password } = {}) {
 // client could replace the app's own instructions to the model.
 const HISTORY_ROLES = ['user', 'assistant'];
 
-export function validateSimpleChat({ message, history } = {}, { maxLength }) {
+export function validateChatMessage({ message, history } = {}, { maxLength }) {
   const errors = {};
 
   if (!isString(message) || message.trim().length === 0) {
