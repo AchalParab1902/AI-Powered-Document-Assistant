@@ -10,7 +10,7 @@ export class PdfExtractionError extends Error {
   constructor(code, message) {
     super(message);
     this.name = 'PdfExtractionError';
-    this.code = code; // NO_TEXT | PASSWORD_PROTECTED | INVALID_PDF | TIMEOUT
+    this.code = code; // NO_TEXT | PASSWORD_PROTECTED | INVALID_PDF | TIMEOUT | TOO_LONG
   }
 }
 

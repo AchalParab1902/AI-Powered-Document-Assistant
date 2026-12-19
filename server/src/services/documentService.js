@@ -29,6 +29,8 @@ export async function findOwnedDocument(documentId, userId) {
 export async function deleteDocumentCompletely(document) {
   await DocumentChunk.deleteMany({ documentId: document._id, userId: document.userId });
   await Document.deleteOne({ _id: document._id, userId: document.userId });
+  // Again, in case background processing saved more chunks between the two steps.
+  await DocumentChunk.deleteMany({ documentId: document._id, userId: document.userId });
 
   try {
     await fs.promises.rm(getStoredFilePath(document.storedFileReference), { force: true });

@@ -37,11 +37,13 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm start` | Start with plain Node (production) |
 | `npm run db:check` | Ping Atlas, build indexes, test model validation, and save then delete a temporary user |
 | `npm run auth:check` | Run 21 end-to-end auth checks on a random port (temporary user, always deleted) |
-| `npm run docs:check` | Run 42 end-to-end document checks: upload validation, ownership, pagination, stats, delete, text extraction and resume after restart (temporary users and files, always deleted) |
+| `npm run docs:check` | Run 55 end-to-end document checks: upload validation, ownership, pagination, stats, delete, text extraction, chunks, embeddings and resume after restart. Uses a fake OpenAI server (temporary users and files, always deleted) |
+| `npm run docs:reindex` | Create embeddings for documents that have none: uploaded before Phase 11, or failed because the AI service was unavailable. Uses the real OpenAI API (small cost) |
+| `npm run chunk:check` | Run 14 checks on how text is split into chunks. Needs no database or `.env` |
 | `npm run pdf:check` | Run 11 text-extraction checks on PDFs generated in memory. Needs no database or `.env` values beyond the required ones |
 | `npm run ai:check` | Run 36 AI checks against a fake OpenAI server: replies, error mapping, retries, timeouts, the `/api/ai` routes, rate limiting, and that the key never reaches logs. Uses no real key and costs nothing |
 | `npm run chat:check` | Run 20 checks on `/api/chat/simple` against a fake OpenAI server: conversation order, input validation, history limits, errors and rate limiting (temporary users, always deleted) |
-| `npm run ai:ping` | Send one short prompt to the real OpenAI API with your `OPENAI_API_KEY` and print the reply, model, tokens and time (costs a fraction of a cent) |
+| `npm run ai:ping` | Send one short prompt and one embedding request to the real OpenAI API with your `OPENAI_API_KEY` and print the reply, model, tokens and time (costs a fraction of a cent) |
 
 ## Authentication
 
@@ -78,12 +80,14 @@ All routes need a Bearer token and only ever see the logged-in user's own docume
 - **Storage:** files are saved in `UPLOAD_DIR` (default `server/uploads/`, git-ignored) under a random name. The user's file name is only stored in the database, and the server path is never sent to clients.
 - **Ownership:** another user's document, a deleted one and a malformed id all return the same `404`, so ids cannot be probed.
 
-### Processing (text extraction)
+### Processing (text, chunks and embeddings)
 
 After an upload is saved, the API responds straight away and the PDF is processed in the background (`services/documentProcessor.js`, at most 2 at a time):
 
 1. `services/pdfService.js` reads the text of every page with [`pdfjs-dist`](https://github.com/mozilla/pdf.js), keeping page numbers for later citations.
-2. Success: `status: "Ready"` and `pageCount` are saved. Problem: `status: "Failed"` and a message the user can act on in `errorMessage`:
+2. `services/chunkingService.js` splits each page into chunks of at most 800 characters, with up to 100 characters of overlap, cutting at a paragraph, sentence, line or word. A chunk never spans two pages, so it can always be cited.
+3. `services/embeddingService.js` sends the chunks to OpenAI in batches of 64 and saves each one with its 1536-number embedding in `DocumentChunks`.
+4. Success: `status: "Ready"` and `pageCount` are saved. Problem: `status: "Failed"` and a message the user can act on in `errorMessage`:
 
 | Problem | `errorMessage` |
 |---|---|
@@ -91,21 +95,25 @@ After an upload is saved, the API responds straight away and the PDF is processe
 | Password-protected | This PDF is password-protected. Remove the password and upload it again. |
 | Damaged or not really a PDF | This file could not be read as a PDF. It may be damaged or incomplete. |
 | Takes over 60 seconds | Reading this PDF took too long. Try a smaller or simpler file. |
+| More than 3000 chunks (about 2 million characters) | This PDF contains too much text. Split it into smaller files and upload them separately. |
+| The AI service failed or has no key | Could not prepare this document for AI answers. (followed by the reason) |
 | Anything unexpected (logged on the server) | Something went wrong while processing this document. Please try uploading it again. |
 
 - **Restarts:** on startup the server re-queues any document still in `Processing`, so uploads interrupted by a restart are not stuck.
 - **Deletes during processing** are safe: a status update only applies while the document is still `Processing`.
-- **Extracted text is not stored yet.** Phase 11 adds chunking and embeddings to the same step, before `Ready`.
+- **`OPENAI_API_KEY` is required for uploads to become `Ready`.** Without it they end as `Failed`. After fixing the key, run `npm run docs:reindex` instead of uploading again.
+- **Failures leave no partial data:** chunks saved before the problem are removed. Processing a document again replaces its chunks.
 - The frontend refreshes the list every 2.5 seconds while anything is `Processing`.
 
 ## AI (OpenAI)
 
-The AI layer is provider-neutral: the rest of the app calls `services/aiService.js` (`generateChat`, `isAiConfigured`, `getAiStatus`), which uses the OpenAI adapter in `services/openaiService.js`. Another provider, such as Claude, can be added later without touching callers.
+The AI layer is provider-neutral: the rest of the app calls `services/aiService.js` (`generateChat`, `generateEmbeddings`, `isAiConfigured`, `getAiStatus`), which uses the OpenAI adapter in `services/openaiService.js`. Another provider, such as Claude, can be added later without touching callers.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `OPENAI_API_KEY` | (none) | Server-side only, never sent to the browser. Without it the server still starts, and AI requests return `503` |
 | `OPENAI_CHAT_MODEL` | `gpt-4o-mini` | Chat model |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Turns text into vectors. Must support 1536 dimensions. Vectors from different models cannot be mixed |
 | `AI_TIMEOUT_MS` | `30000` | Time limit per request attempt |
 | `AI_MAX_RETRIES` | `2` | Automatic retries for timeouts, rate limits and server errors |
 
@@ -155,7 +163,7 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService; later vector search
+├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + openaiService (ai/AiServiceError), chatService; later vector search
 ├── models/            # Mongoose schemas (import from models/index.js)
 ├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit (rateLimitPerUser)
 └── utils/             # ApiError, response helpers, input validators
@@ -163,11 +171,13 @@ scripts/
 ├── dbCheck.js         # npm run db:check
 ├── authCheck.js       # npm run auth:check
 ├── docsCheck.js       # npm run docs:check
+├── reindexDocuments.js # npm run docs:reindex
+├── chunkCheck.js      # npm run chunk:check
 ├── pdfCheck.js        # npm run pdf:check
 ├── aiCheck.js         # npm run ai:check (fake OpenAI server)
 ├── chatCheck.js       # npm run chat:check (fake OpenAI server)
 ├── aiPing.js          # npm run ai:ping (real OpenAI call)
-└── lib/makeTestPdf.js # builds small test PDFs in memory
+└── lib/               # fakeEmbeddings.js: fake OpenAI embeddings; makeTestPdf.js: builds small test PDFs in memory
 ```
 
 ## Data models

@@ -121,9 +121,9 @@ export default function DocumentUpload({ onUploaded, id }) {
       {error ? (
         <FormAlert message={error} onDismiss={() => setError('')} />
       ) : (
-        <p className="flex items-center justify-center gap-1.5 py-1.5 text-xs text-ink-400">
-          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-          Files are stored privately and only visible to you
+        <p className="flex items-center justify-center gap-1.5 py-1.5 px-2 text-center text-xs text-ink-400">
+          <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+          Only you can see your files. Their text is sent to the configured AI provider for processing.
         </p>
       )}
     </div>
