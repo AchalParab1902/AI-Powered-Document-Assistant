@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import mongoose from 'mongoose';
 import env from '../config/env.js';
-import { ChatSession, Document, DocumentChunk } from '../models/index.js';
+import { ChatSession, Document, DOCUMENT_STATUS, DocumentChunk } from '../models/index.js';
 import ApiError from '../utils/ApiError.js';
 
 // Full path of a stored PDF. Only the file name is kept in the database, and
@@ -22,6 +22,24 @@ export async function findOwnedDocument(documentId, userId) {
     throw ApiError.notFound('Document not found');
   }
   return document;
+}
+
+// { total, totalSize, byStatus: { Processing, Ready, Failed } }
+export async function getDocumentTotals(userId) {
+  const groups = await Document.aggregate([
+    { $match: { userId } },
+    { $group: { _id: '$status', count: { $sum: 1 }, size: { $sum: '$size' } } },
+  ]);
+
+  const byStatus = Object.fromEntries(Object.values(DOCUMENT_STATUS).map((status) => [status, 0]));
+  let total = 0;
+  let totalSize = 0;
+  for (const group of groups) {
+    byStatus[group._id] = group.count;
+    total += group.count;
+    totalSize += group.size;
+  }
+  return { total, totalSize, byStatus };
 }
 
 // Removes a document everywhere: its chunks and embeddings, its record, then the file.

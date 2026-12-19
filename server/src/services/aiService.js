@@ -33,6 +33,8 @@ export function getAiStatus() {
 }
 
 // messages: [{ role: 'system' | 'user' | 'assistant', content }]
+// Options and result are described in openaiService.js. To let the model use
+// the app's functions, call generateChatWithTools in toolService.js instead.
 // Rejects with AiServiceError on any failure (async, so even "not configured"
 // arrives as a rejected promise rather than a synchronous throw).
 export async function generateChat(options) {
