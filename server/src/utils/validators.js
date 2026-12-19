@@ -1,5 +1,5 @@
-// Small input checks used by controllers. Phase 16 may replace these with
-// a schema library (zod or joi).
+// Small input checks used by controllers. Every value from a request is checked
+// for its type first, so objects such as { $gt: '' } never reach the database.
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const PASSWORD_MIN_LENGTH = 8;

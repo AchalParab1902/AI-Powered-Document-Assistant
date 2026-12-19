@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { protect } from '../middlewares/authMiddleware.js';
+import { uploadLimit } from '../middlewares/rateLimit.js';
 import { uploadPdf } from '../middlewares/uploadMiddleware.js';
 import {
   deleteDocument,
@@ -15,7 +16,7 @@ const router = Router();
 // Every document route needs a logged-in user.
 router.use(protect);
 
-router.post('/upload', uploadPdf, uploadDocument);
+router.post('/upload', uploadLimit, uploadPdf, uploadDocument);
 router.get('/', listDocuments);
 // Must stay above "/:id", or "stats" would be read as a document id.
 router.get('/stats', getDocumentStats);

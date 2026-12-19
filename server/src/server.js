@@ -43,6 +43,8 @@ async function start() {
   // Close the server and database cleanly on Ctrl+C or when a host stops the process.
   function shutdown(signal) {
     console.log(`${signal} received, shutting down...`);
+    // Give answers that are being written some time, but do not wait forever.
+    setTimeout(() => process.exit(1), 25_000).unref();
     server.close(async () => {
       await disconnectDB();
       process.exit(0);

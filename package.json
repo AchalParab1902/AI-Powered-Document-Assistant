@@ -1,0 +1,14 @@
+{
+  "name": "ai-powered-document-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Upload PDFs and ask questions about them, with answers that cite the page.",
+  "scripts": {
+    "build": "npm ci --prefix server --omit=dev && npm ci --prefix client --include=dev && npm run build --prefix client",
+    "start": "node server/src/server.js",
+    "test": "npm test --prefix server"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
