@@ -4,10 +4,17 @@ import { X } from 'lucide-react';
 
 // Accessible dialog: closes on Escape and backdrop click (unless `busy`),
 // moves focus inside on open and gives it back on close, and locks page scroll.
-export default function Modal({ open, onClose, title, description, icon: Icon, tone = 'brand', busy = false, children, footer }) {
+export default function Modal({ open, onClose, title, description, icon: Icon, tone = 'brand', busy = false, size = 'md', children, footer }) {
   const panelRef = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
+
+  // Read through a ref, so a new onClose does not restart the effect below,
+  // which would move the focus while the user is typing.
+  const latest = useRef({ busy, onClose });
+  useEffect(() => {
+    latest.current = { busy, onClose };
+  });
 
   useEffect(() => {
     if (!open) return undefined;
@@ -15,11 +22,14 @@ export default function Modal({ open, onClose, title, description, icon: Icon, t
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
 
-    // Focus the first button inside (Cancel), the safe default for confirmations.
-    const focusTimer = setTimeout(() => panelRef.current?.querySelector('button:not([disabled])')?.focus(), 0);
+    // Dialogs mark what should have the focus, e.g. a text field or Cancel.
+    const focusTimer = setTimeout(() => {
+      const panel = panelRef.current;
+      (panel?.querySelector('[data-autofocus]') ?? panel?.querySelector('button:not([disabled])'))?.focus();
+    }, 0);
 
     function handleKey(event) {
-      if (event.key === 'Escape' && !busy) onClose();
+      if (event.key === 'Escape' && !latest.current.busy) latest.current.onClose();
       // Keep Tab inside the dialog.
       if (event.key === 'Tab' && panelRef.current) {
         const focusable = panelRef.current.querySelectorAll('button:not([disabled]), [href], input, textarea, select');
@@ -43,7 +53,7 @@ export default function Modal({ open, onClose, title, description, icon: Icon, t
       document.body.style.overflow = overflow;
       previouslyFocused?.focus?.();
     };
-  }, [open, busy, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -51,14 +61,14 @@ export default function Modal({ open, onClose, title, description, icon: Icon, t
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
-      <div className="absolute inset-0 bg-ink-950/40 backdrop-blur-[2px] animate-fade-in" onClick={busy ? undefined : onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] animate-fade-in" onClick={busy ? undefined : onClose} aria-hidden="true" />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="relative w-full max-w-md bg-white rounded-2xl shadow-overlay border border-ink-200/60 animate-scale-in"
+        className={`relative w-full ${size === 'lg' ? 'max-w-xl' : 'max-w-md'} max-h-[calc(100dvh-2rem)] overflow-y-auto scroll-thin bg-surface rounded-2xl shadow-overlay border border-ink-200/60 animate-scale-in`}
       >
         <button
           type="button"

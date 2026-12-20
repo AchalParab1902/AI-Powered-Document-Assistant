@@ -19,8 +19,13 @@ export function validatePdfFile(file) {
   return null;
 }
 
-export async function listDocuments({ page = 1, limit = 20 } = {}) {
-  const { data } = await api.get('/documents', { params: { page, limit } });
+// search: part of the name. status: Processing, Ready or Failed. favorite: true
+// for favorites only. sort: newest, oldest, name, size, or accessed, which
+// lists only documents that were opened.
+export async function listDocuments({ page = 1, limit = 20, search, status, favorite, sort } = {}) {
+  const { data } = await api.get('/documents', {
+    params: { page, limit, search: search || undefined, status: status || undefined, favorite: favorite || undefined, sort },
+  });
   return data.data; // { documents, pagination }
 }
 
@@ -47,6 +52,46 @@ export async function uploadDocument(file, { onProgress } = {}) {
     },
   });
   return data.data.document;
+}
+
+// changes: { name } or { isFavorite }. Returns the updated document.
+export async function updateDocument(id, changes) {
+  const { data } = await api.patch(`/documents/${id}`, changes);
+  return data.data.document;
+}
+
+// The PDF as an ArrayBuffer. A plain link cannot be used: the file is private,
+// so the request needs the login token.
+export async function getDocumentFile(id, { download = false, signal, onProgress } = {}) {
+  try {
+    const { data } = await api.get(`/documents/${id}/file`, {
+      params: { download: download || undefined },
+      responseType: 'arraybuffer',
+      timeout: 5 * 60 * 1000,
+      signal,
+      onDownloadProgress: (event) => event.total && onProgress?.(Math.round((event.loaded / event.total) * 100)),
+    });
+    return data;
+  } catch (err) {
+    // The error arrives in the format asked for above; make it readable again.
+    if (err.response?.data instanceof ArrayBuffer) {
+      try {
+        err.response.data = JSON.parse(new TextDecoder().decode(err.response.data));
+      } catch {
+        err.response.data = null;
+      }
+    }
+    throw err;
+  }
+}
+
+export async function downloadDocument({ id, originalName }) {
+  const url = URL.createObjectURL(new Blob([await getDocumentFile(id, { download: true })], { type: 'application/pdf' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = originalName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export async function deleteDocument(id) {

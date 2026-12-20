@@ -18,6 +18,7 @@ const { ChatMessage, ChatSession, Document, DocumentChunk, User } = await import
 const { getStoredFilePath } = await import('../src/services/documentService.js');
 const { waitForIdle } = await import('../src/services/documentProcessor.js');
 const { startFakeRagAi, waitUntilSearchable } = await import('./lib/fakeRagAi.js');
+const { removeOrphanNotifications } = await import('./lib/cleanUp.js');
 const { makeTestPdf } = await import('./lib/makeTestPdf.js');
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -143,6 +144,7 @@ async function main() {
   check('Journey: conversation is saved', r.data.messages.length === 4);
 
   // Access rules, for every private route
+  const notificationId = (await call('GET', '/api/notifications', { token: alice })).data.notifications[0].id;
   const routes = [
     ['GET', '/api/auth/me'],
     ['POST', '/api/auth/password/change', { currentPassword: 'x', newPassword: 'x' }],
@@ -153,17 +155,26 @@ async function main() {
     ['GET', '/api/documents/stats'],
     ['POST', '/api/documents/upload'],
     ['GET', `/api/documents/${documentId}`, undefined, 'owned'],
+    ['PATCH', `/api/documents/${documentId}`, { isFavorite: true }, 'owned'],
     ['GET', `/api/documents/${documentId}/status`, undefined, 'owned'],
+    ['GET', `/api/documents/${documentId}/file`, undefined, 'owned'],
     ['DELETE', `/api/documents/${documentId}`, undefined, 'owned'],
     ['POST', '/api/chat/simple', { message: 'x' }],
     ['POST', `/api/chat/documents/${documentId}`, { message: 'x' }, 'owned'],
+    ['POST', '/api/chat/actions', { action: 'summary', documentIds: [documentId] }, 'owned'],
     ['GET', '/api/chat/sessions'],
     ['POST', '/api/chat/sessions', { documentId }, 'owned'],
     ['GET', `/api/chat/sessions/${sessionId}`, undefined, 'owned'],
+    ['PATCH', `/api/chat/sessions/${sessionId}`, { title: 'x' }, 'owned'],
     ['GET', `/api/chat/sessions/${sessionId}/messages`, undefined, 'owned'],
     ['POST', `/api/chat/sessions/${sessionId}/messages`, { content: 'x' }, 'owned'],
     ['DELETE', `/api/chat/sessions/${sessionId}`, undefined, 'owned'],
     ['POST', '/api/agent/chat', { sessionId, message: 'x' }, 'owned'],
+    ['GET', '/api/dashboard'],
+    ['GET', '/api/notifications'],
+    ['POST', '/api/notifications/read-all'],
+    ['POST', `/api/notifications/${notificationId}/read`, undefined, 'owned'],
+    ['DELETE', `/api/notifications/${notificationId}`, undefined, 'owned'],
   ];
   const open = [];
   for (const [method, url, body] of routes) if ((await call(method, url, { body })).status !== 401) open.push(`${method} ${url}`);
@@ -227,6 +238,7 @@ main()
       for (const d of await Document.find(owned)) fs.rmSync(getStoredFilePath(d.storedFileReference), { force: true });
       for (const model of [ChatMessage, ChatSession, DocumentChunk, Document]) await model.deleteMany(owned);
       await User.deleteMany({ _id: { $in: userIds } });
+      await removeOrphanNotifications();
       console.log(`Cleanup: removed ${userIds.length} test user(s) and their data`);
     } catch (err) {
       console.error(`Cleanup skipped: ${err.message}`);

@@ -57,6 +57,7 @@ Atlas refuses unknown addresses, so the first deployment may fail with "MongoDB 
 | `OPENAI_API_KEY` or `GEMINI_API_KEY` | Secret |
 | `BREVO_API_KEY`, `EMAIL_FROM` | Secret key and verified sender. On hosts that allow SMTP: `SMTP_USER` and `SMTP_PASS` |
 | `TRUST_PROXY` | Number of proxies in front of the server, usually `1` |
+| `STORAGE_LIMIT_MB` | Optional. What each user can store, 200 by default. Choose it to fit your disk |
 | `PORT` | Set by the host |
 | `CLIENT_URL` | Only if the frontend runs on another address |
 
@@ -64,7 +65,7 @@ The others are explained in [server/.env.example](../server/.env.example).
 
 ## Good to know
 
-- **Uploaded files:** hosts often clear the disk at every restart or deployment, unless you add a persistent disk and point `UPLOAD_DIR` to it. Chat keeps working, because text and embeddings are in MongoDB. You lose the original PDFs, uploads that were still being processed end as `Failed`, and `npm run docs:reindex` cannot process lost files again.
+- **Uploaded files:** hosts often clear the disk at every restart or deployment, unless you add a persistent disk and point `UPLOAD_DIR` to it. Chat keeps working, because text and embeddings are in MongoDB. You lose the original PDFs, so they can no longer be opened or downloaded, uploads that were still being processed end as `Failed`, and `npm run docs:reindex` cannot process lost files again.
 - **Storage:** each text passage takes about 12 KB with its embedding. A free Atlas cluster (512 MB) holds roughly 30,000 to 40,000 passages.
 - **One process only:** rate limits and the processing queue are kept in memory. Running several copies of the server needs a shared store first.
 - **Free plans** may put the server to sleep when unused, which makes the first visit slow. Check the host's current limits.

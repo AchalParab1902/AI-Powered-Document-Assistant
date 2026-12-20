@@ -48,12 +48,21 @@ const documentSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    isFavorite: {
+      type: Boolean,
+      default: false,
+    },
+    // When the owner last opened the file or asked about it.
+    lastAccessedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
     toJSON: {
       // Shape sent to clients: { id, originalName, size, mimeType, status, errorMessage,
-      // pageCount, createdAt, updatedAt }. Where the file sits on the server stays private.
+      // pageCount, isFavorite, lastAccessedAt, createdAt, updatedAt }. Where the file sits on the server stays private.
       transform: (doc, ret) => {
         ret.id = String(ret._id);
         delete ret._id;

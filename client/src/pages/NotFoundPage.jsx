@@ -8,7 +8,7 @@ export default function NotFoundPage() {
   const home = isAuthenticated ? '/dashboard' : '/login';
 
   return (
-    <div className="relative min-h-screen flex flex-col overflow-hidden bg-white">
+    <div className="relative min-h-screen flex flex-col overflow-hidden bg-surface">
       <div className="absolute inset-x-0 -top-40 mx-auto w-[44rem] h-[44rem] rounded-full bg-brand-100/60 blur-[120px]" aria-hidden="true" />
 
       <header className="relative px-6 py-6">
@@ -17,7 +17,7 @@ export default function NotFoundPage() {
 
       <main className="relative flex-1 flex items-center justify-center px-6 pb-24">
         <div className="text-center max-w-md animate-fade-up">
-          <span className="mx-auto w-14 h-14 rounded-2xl bg-white shadow-raised ring-1 ring-ink-200/70 flex items-center justify-center">
+          <span className="mx-auto w-14 h-14 rounded-2xl bg-surface shadow-raised ring-1 ring-ink-200/70 flex items-center justify-center">
             <Compass className="w-6 h-6 text-brand-600" />
           </span>
           <p className="mt-6 text-sm font-semibold text-brand-600">404 error</p>
@@ -26,7 +26,7 @@ export default function NotFoundPage() {
             The page you're looking for doesn't exist or may have been moved.
           </p>
           <Button to={home} icon={ArrowLeft} size="lg" className="mt-8">
-            {isAuthenticated ? 'Back to overview' : 'Go to sign in'}
+            {isAuthenticated ? 'Back to the dashboard' : 'Go to sign in'}
           </Button>
         </div>
       </main>

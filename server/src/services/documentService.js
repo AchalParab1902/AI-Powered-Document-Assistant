@@ -24,6 +24,44 @@ export async function findOwnedDocument(documentId, userId) {
   return document;
 }
 
+// Remembers that the user worked with these documents just now.
+export async function touchDocuments(documents, userId) {
+  await Document.updateMany({ _id: { $in: documents.map((d) => d._id) }, userId }, { lastAccessedAt: new Date() }, { timestamps: false });
+}
+
+// Each has a tie-breaker, so pages never repeat or skip a document.
+export const DOCUMENT_SORTS = Object.freeze({
+  newest: { createdAt: -1, _id: -1 },
+  oldest: { createdAt: 1, _id: 1 },
+  name: { originalName: 1, _id: 1 },
+  size: { size: -1, _id: -1 },
+  accessed: { lastAccessedAt: -1, _id: -1 }, // only documents that were ever opened
+});
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Finds text anywhere in a name, ignoring upper and lower case.
+export const containsText = (text) => ({ $regex: escapeRegex(text), $options: 'i' });
+
+export async function listDocuments({ userId, page, limit, search, status, favorite, sort = 'newest' }) {
+  const filter = {
+    userId,
+    ...(search && { originalName: containsText(search) }),
+    ...(status && { status }),
+    ...(favorite && { isFavorite: true }),
+    ...(sort === 'accessed' && { lastAccessedAt: { $ne: null } }),
+  };
+  const [documents, total] = await Promise.all([
+    Document.find(filter)
+      .collation({ locale: 'en', numericOrdering: true }) // "Week 2" before "Week 10"
+      .sort(DOCUMENT_SORTS[sort])
+      .skip((page - 1) * limit)
+      .limit(limit),
+    Document.countDocuments(filter),
+  ]);
+  return { documents: documents.map((d) => d.toJSON()), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+}
+
 // { total, totalSize, byStatus: { Processing, Ready, Failed } }
 export async function getDocumentTotals(userId) {
   const groups = await Document.aggregate([

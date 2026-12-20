@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, FileQuestion, FileText, Loader2, Plus } from 'lucide-react';
+import { ArrowLeft, BookOpen, FileQuestion, Loader2, Plus } from 'lucide-react';
 import { getMessages, getSession, sessionPath } from '../../api/chat';
 import { getApiError } from '../../api/client';
 import { getDocument } from '../../api/documents';
 import { formatBytes } from '../../utils/format';
+import { PdfIcon } from '../DocumentList';
 import StatusBadge from '../StatusBadge';
 import Button from '../ui/Button';
 import ChatWindow from './ChatWindow';
+import SessionMenu from './SessionMenu';
 
 const NEW_CHAT = { messages: [], hasMore: false };
 
@@ -61,7 +63,8 @@ export default function Conversation({ sessionId, documentId, conversationKey })
   }, [processingId]);
 
   function handleSaved(saved) {
-    setState((prev) => ({ ...prev, session: saved }));
+    // The answer does not repeat which documents it is about.
+    setState((prev) => ({ ...prev, session: { documents: [prev.document], ...prev.session, ...saved } }));
     // Give a new chat its own address, so a refresh opens it again. The same
     // key keeps this component, and what is on screen, in place.
     if (!sessionId) navigate(sessionPath(saved.id), { replace: true, state: { conversationKey } });
@@ -96,31 +99,38 @@ export default function Conversation({ sessionId, documentId, conversationKey })
     );
   }
 
+  // A comparison is about two documents.
+  const documents = session?.documents ?? [];
+  const names = documents.length > 1 ? documents.map((d) => d.originalName).join(' and ') : document?.originalName;
   const details = document
     ? [formatBytes(document.size), document.pageCount > 0 && `${document.pageCount} pages`].filter(Boolean).join(' · ')
     : 'Document deleted';
 
   return (
     <div className="card overflow-hidden flex flex-col h-[calc(100dvh-8rem)] lg:h-[calc(100dvh-10rem)] min-h-[480px]">
-      <div className="px-4 sm:px-5 h-16 flex items-center justify-between gap-3 border-b border-ink-100 bg-white">
+      <div className="px-4 sm:px-5 h-16 flex items-center justify-between gap-3 border-b border-ink-100 bg-surface">
         <div className="flex items-center gap-3 min-w-0">
           <Button to="/chat" variant="ghost" size="icon" icon={ArrowLeft} aria-label="Back to documents" title="Back to documents" />
-          <span className="hidden sm:flex w-9 h-9 rounded-lg bg-red-50 ring-1 ring-inset ring-red-100 items-center justify-center flex-shrink-0">
-            <FileText className="w-4 h-4 text-red-600" />
-          </span>
+          <PdfIcon className="!hidden sm:!flex w-9 h-9" />
           <div className="min-w-0">
             <h1 className="text-sm font-semibold text-ink-900 truncate" title={session?.title ?? document.originalName}>
               {session?.title ?? document.originalName}
             </h1>
-            <p className="text-xs text-ink-500 truncate">{session && document ? `${document.originalName} · ${details}` : details}</p>
+            <p className="text-xs text-ink-500 truncate">{documents.length > 1 ? names : session && document ? `${names} · ${details}` : details}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {document && (document.status !== 'Ready' || !session) && <StatusBadge status={document.status} />}
+          {document && (
+            <Button to={`/documents/${document.id}`} variant="ghost" size="icon" icon={BookOpen} aria-label="Open the document" title="Open the document" />
+          )}
           {document && session && (
             <Button to={`/chat/${document.id}`} variant="soft" size="sm" icon={Plus} aria-label="New chat about this document">
               <span className="hidden sm:inline">New chat</span>
             </Button>
+          )}
+          {session && (
+            <SessionMenu session={session} showOpen={false} afterDelete="/history" onRenamed={(renamed) => setState((prev) => ({ ...prev, session: renamed }))} />
           )}
         </div>
       </div>

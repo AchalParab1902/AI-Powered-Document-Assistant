@@ -5,6 +5,7 @@ import ApiError from '../utils/ApiError.js';
 import { codeEmail, passwordChangedEmail } from '../utils/emailTemplates.js';
 import { hashPassword, verifyPassword } from './authService.js';
 import { sendEmail } from './emailService.js';
+import { notifyPasswordChanged } from './notificationService.js';
 
 // Setting a new password, confirmed with a code sent by email.
 //   Forgot: startForgot -> verifyForgotCode -> finishForgot
@@ -58,6 +59,7 @@ async function setPassword(userId, passwordHash) {
   const user = await User.findByIdAndUpdate(userId, { $set: { passwordHash }, $inc: { tokenVersion: 1 } }, { returnDocument: 'after' });
   if (!user) throw unusable('This request can no longer be used. Please start again.');
   await PasswordRequest.deleteMany({ userId });
+  await notifyPasswordChanged(userId);
   // The password is already changed, so a failed email must not look like an error.
   sendInBackground({ to: user.email, ...passwordChangedEmail({ name: user.name }) });
   return user;

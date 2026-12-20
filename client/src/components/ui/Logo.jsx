@@ -29,7 +29,7 @@ export default function Logo({ to = '/dashboard', tone = 'dark', className = '' 
       <LogoMark className="w-8 h-8 shadow-brand rounded-lg" />
       <span className={`text-[17px] font-bold tracking-tight ${tone === 'light' ? 'text-white' : 'text-ink-900'}`}>
         DocuMind
-        <span className={tone === 'light' ? 'text-brand-300' : 'text-brand-600'}> AI</span>
+        <span className={tone === 'light' ? 'text-indigo-300' : 'text-brand-600'}> AI</span>
       </span>
     </Link>
   );

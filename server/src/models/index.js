@@ -5,3 +5,4 @@ export { default as DocumentChunk, EMBEDDING_DIMENSIONS } from './DocumentChunk.
 export { default as PasswordRequest } from './PasswordRequest.js';
 export { default as ChatSession } from './ChatSession.js';
 export { default as ChatMessage, MESSAGE_ROLES } from './ChatMessage.js';
+export { default as Notification, NOTIFICATION_TYPES } from './Notification.js';

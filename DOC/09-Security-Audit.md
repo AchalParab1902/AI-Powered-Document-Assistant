@@ -10,7 +10,7 @@ Most points are checked automatically by `npm run release:check`, which runs the
 |---|---|---|
 | The server accepted the example `JWT_SECRET` from `.env.example`, which is public | Anyone could forge a login for any user | The server refuses to start with it |
 | No limit on sign-in attempts | Password guessing | 20 failures per address in 15 minutes |
-| No limit on registrations and uploads | Bulk accounts, full storage, AI costs | 20 registrations per address and 30 uploads per user, per hour |
+| No limit on registrations and uploads | Bulk accounts, full storage, AI costs | 20 registrations per address and 30 uploads per user, per hour. Each user can store 200 MB (`STORAGE_LIMIT_MB`) |
 | A stolen login stayed valid after a password change (added 20 December 2026) | The thief stays signed in for up to 7 days | Every password change ends all other logins |
 | No security headers | Injected scripts, framing by other sites | `helmet` with a policy that only allows the app's own files |
 | Private answers could be cached | Data left in shared caches | `Cache-Control: no-store` on the API |
@@ -22,8 +22,8 @@ Most points are checked automatically by `npm run release:check`, which runs the
 | Secrets in the repository and its history | None. Only example values and test keys |
 | Secrets in the built frontend | None |
 | `.gitignore` | Covers `.env`, uploads, PDFs and builds |
-| Sign-in required | All 20 private routes return `401` without a token |
-| Separation of users | All 10 routes to another user's data return `404`; lists and totals show only own data |
+| Sign-in required | All 29 private routes return `401` without a token |
+| Separation of users | All 16 routes to another user's data return `404`; lists and totals show only own data |
 | AI tools | Read-only and fixed. The user comes from the login, never from the model |
 | Passwords | Hashed with bcrypt (cost 12), never returned. Unknown email and wrong password look the same |
 | Password reset | Codes expire after 10 minutes, work once, allow 5 tries and are stored as keyed hashes. Answers are the same for unknown emails |

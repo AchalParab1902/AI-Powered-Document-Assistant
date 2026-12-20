@@ -11,6 +11,7 @@ import { Document, User } from '../src/models/index.js';
 import { signToken } from '../src/services/authService.js';
 import { MAX_CALLS_PER_ROUND, MAX_TOOL_ROUNDS } from '../src/services/toolService.js';
 import { AI_TOOLS, parseToolArguments } from '../src/utils/aiTools.js';
+import { removeOrphanNotifications } from './lib/cleanUp.js';
 
 let failures = 0;
 function check(label, passed, detail = '') {
@@ -163,6 +164,7 @@ main()
       const userIds = (await User.find({ email: { $in: emails } })).map((u) => u._id);
       await Document.deleteMany({ userId: { $in: userIds } });
       await User.deleteMany({ _id: { $in: userIds } });
+      await removeOrphanNotifications();
       console.log(`Cleanup: removed ${userIds.length} test user(s) and their documents`);
     } catch (err) {
       console.error(`Cleanup skipped: ${err.message}`);

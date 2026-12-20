@@ -69,6 +69,50 @@ export function validateLogin({ email, password } = {}) {
   return errors;
 }
 
+const LIST_SEARCH_MAX = 100;
+const isSearch = (value) => value === undefined || (isString(value) && value.trim().length <= LIST_SEARCH_MAX);
+const SEARCH_PROBLEM = `search must be text of at most ${LIST_SEARCH_MAX} characters`;
+
+export function validateDocumentQuery({ search, status, favorite, sort }, { statuses, sorts }) {
+  const errors = {};
+  if (!isSearch(search)) errors.search = SEARCH_PROBLEM;
+  if (status && !statuses.includes(status)) errors.status = `status must be one of ${statuses.join(', ')}`;
+  if (favorite && !['true', 'false'].includes(favorite)) errors.favorite = 'favorite must be true or false';
+  if (sort && !sorts.includes(sort)) errors.sort = `sort must be one of ${sorts.join(', ')}`;
+  return errors;
+}
+
+export const validateSearch = ({ search }) => (isSearch(search) ? {} : { search: SEARCH_PROBLEM });
+
+// Documents always keep their .pdf ending.
+export const normalizeDocumentName = (name) => `${name.trim().replace(/\.pdf$/i, '').trim()}.pdf`;
+
+export function validateDocumentUpdate({ name, isFavorite } = {}) {
+  const errors = {};
+  if (name === undefined && isFavorite === undefined) errors.name = 'Nothing to change';
+  if (name !== undefined) {
+    if (!isString(name) || normalizeDocumentName(name) === '.pdf') errors.name = 'Name is required';
+    else if (normalizeDocumentName(name).length > 255) errors.name = 'Name cannot exceed 255 characters';
+    // Characters that are not allowed in file names, so downloads keep their name.
+    else if (/[\\/:*?"<>|\p{Cc}]/u.test(name)) errors.name = 'Name cannot contain \\ / : * ? " < > |';
+  }
+  if (isFavorite !== undefined && typeof isFavorite !== 'boolean') errors.isFavorite = 'isFavorite must be true or false';
+  return errors;
+}
+
+export function validateSessionTitle({ title } = {}) {
+  if (!isString(title) || title.trim().length === 0) return { title: 'Title is required' };
+  return title.trim().length > 120 ? { title: 'Title cannot exceed 120 characters' } : {};
+}
+
+// actions: { name: { documents: how many it needs } }
+export function validateAiAction({ action, documentIds } = {}, { actions }) {
+  if (!isString(action) || !Object.hasOwn(actions, action)) return { action: `action must be one of ${Object.keys(actions).join(', ')}` };
+  const count = actions[action].documents;
+  const valid = Array.isArray(documentIds) && documentIds.length === count && documentIds.every(isString) && new Set(documentIds).size === count;
+  return valid ? {} : { documentIds: count === 1 ? 'Choose one document' : `Choose ${count} different documents` };
+}
+
 // Returns what is wrong with a chat message's text, or null.
 function messageProblem(text, maxLength) {
   if (!isString(text) || text.trim().length === 0) return 'Message is required';

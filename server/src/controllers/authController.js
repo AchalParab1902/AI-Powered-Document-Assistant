@@ -3,6 +3,7 @@ import ApiError from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { normalizeEmail, validateLogin, validateRegistration } from '../utils/validators.js';
 import { hashPassword, signToken, verifyPassword } from '../services/authService.js';
+import { notifyWelcome } from '../services/notificationService.js';
 
 // POST /api/auth/register
 export async function register(req, res) {
@@ -26,6 +27,8 @@ export async function register(req, res) {
     if (err.code === 11000) throw new ApiError(409, 'An account with this email already exists');
     throw err;
   }
+
+  await notifyWelcome(user);
 
   sendSuccess(res, {
     statusCode: 201,

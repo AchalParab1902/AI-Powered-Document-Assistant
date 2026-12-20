@@ -1,23 +1,26 @@
 import { useId, useState } from 'react';
-import { BookOpenCheck, ChevronDown } from 'lucide-react';
+import { ArrowUpRight, BookOpenCheck, ChevronDown } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 // The pages an answer came from. Clicking one shows the passage that was used.
-// sources: [{ documentName, pageNumber, chunkSnippet }], one per page.
+// sources: [{ documentId, documentName, pageNumber, chunkSnippet }], one per page.
+const keyOf = (source) => `${source.documentId}:${source.pageNumber}`;
+
 export default function SourceCitations({ sources }) {
-  const [openPage, setOpenPage] = useState(null);
+  const [openKey, setOpenKey] = useState(null);
   const panelId = useId();
-  const open = sources.find((s) => s.pageNumber === openPage);
+  const open = sources.find((s) => keyOf(s) === openKey);
 
   return (
     <div className="mt-2">
       <ul className="flex flex-wrap gap-1.5" aria-label="Sources">
         {sources.map((source) => {
-          const isOpen = source.pageNumber === openPage;
+          const isOpen = keyOf(source) === openKey;
           return (
-            <li key={source.pageNumber} className="max-w-full">
+            <li key={keyOf(source)} className="max-w-full">
               <button
                 type="button"
-                onClick={() => setOpenPage(isOpen ? null : source.pageNumber)}
+                onClick={() => setOpenKey(isOpen ? null : keyOf(source))}
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? panelId : undefined}
                 className={`max-w-full inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg ring-1 ring-inset ring-amber-200 text-xs text-amber-900 transition hover:bg-amber-100 ${
@@ -40,6 +43,10 @@ export default function SourceCitations({ sources }) {
         >
           <span className="font-semibold text-ink-700">Page {open.pageNumber}: </span>
           {open.chunkSnippet}
+          <Link to={`/documents/${open.documentId}?page=${open.pageNumber}`} className="mt-1.5 flex items-center gap-1 w-fit font-semibold text-amber-900 hover:underline underline-offset-2">
+            Open page {open.pageNumber}
+            <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+          </Link>
         </blockquote>
       )}
     </div>

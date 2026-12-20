@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
-const CHECKS = ['dbCheck', 'authCheck', 'passwordCheck', 'docsCheck', 'pdfCheck', 'chunkCheck', 'aiCheck', 'geminiCheck', 'chatCheck', 'ragCheck', 'sessionCheck', 'toolsCheck', 'agentCheck', 'releaseCheck'];
+const CHECKS = ['dbCheck', 'authCheck', 'passwordCheck', 'docsCheck', 'pdfCheck', 'chunkCheck', 'aiCheck', 'geminiCheck', 'chatCheck', 'ragCheck', 'sessionCheck', 'toolsCheck', 'agentCheck', 'dashboardCheck', 'releaseCheck'];
 
 let failed = 0;
 for (const name of CHECKS) {

@@ -83,5 +83,7 @@ const chatMessageSchema = new mongoose.Schema(
 
 // Replay a conversation in order.
 chatMessageSchema.index({ sessionId: 1, createdAt: 1 });
+// "My questions per day" on the dashboard.
+chatMessageSchema.index({ userId: 1, role: 1, createdAt: -1 });
 
 export default mongoose.model('ChatMessage', chatMessageSchema);

@@ -14,8 +14,7 @@ const chatSessionSchema = new mongoose.Schema(
       default: 'New Conversation',
       maxlength: [120, 'Title cannot exceed 120 characters'],
     },
-    // v1.0 locks each session to one document, but this stays an array so
-    // multi-document chat (v2.0) needs no schema change.
+    // One document, or the two that were compared (services/aiActionService.js).
     relatedDocumentIds: [
       {
         type: mongoose.Schema.Types.ObjectId,

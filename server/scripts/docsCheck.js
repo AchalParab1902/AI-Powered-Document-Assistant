@@ -12,6 +12,7 @@ import { signToken } from '../src/services/authService.js';
 import { getStoredFilePath } from '../src/services/documentService.js';
 import { resumePendingDocuments, waitForIdle } from '../src/services/documentProcessor.js';
 import { EMBEDDING_BATCH_SIZE } from '../src/services/embeddingService.js';
+import { removeOrphanNotifications } from './lib/cleanUp.js';
 import { fingerprint, startFakeEmbeddings } from './lib/fakeEmbeddings.js';
 import { makeBrokenPdf, makeTestPdf } from './lib/makeTestPdf.js';
 
@@ -305,6 +306,7 @@ main()
       await DocumentChunk.deleteMany({ userId: { $in: userIds } });
       await Document.deleteMany({ userId: { $in: userIds } });
       await User.deleteMany({ _id: { $in: userIds } });
+      await removeOrphanNotifications();
       console.log(`Cleanup: removed ${users.length} test user(s) and ${docs.length} leftover document(s)`);
     } catch (err) {
       console.error(`Cleanup skipped: ${err.message}`);

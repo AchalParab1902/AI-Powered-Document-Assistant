@@ -32,7 +32,7 @@ export default function ChatInputBox({ onSend, disabled = false, busy = false, p
         e.preventDefault();
         submit();
       }}
-      className="max-w-3xl mx-auto flex items-end gap-2 rounded-2xl border border-ink-200 bg-white p-2 pl-4 shadow-card transition focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-500/10"
+      className="max-w-3xl mx-auto flex items-end gap-2 rounded-2xl border border-ink-200 bg-surface p-2 pl-4 shadow-card transition focus-within:border-brand-400 focus-within:ring-4 focus-within:ring-brand-500/10"
     >
       <label htmlFor="chat-input" className="sr-only">
         Your message

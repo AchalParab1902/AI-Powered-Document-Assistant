@@ -131,6 +131,8 @@ Stores uploaded PDF file metadata and processing state.
 | `status` | String | Required, enum: `['Processing', 'Ready', 'Failed']`, default: `'Processing'` | Ingestion pipeline state |
 | `errorMessage` | String | Optional, default null | Human-readable explanation if status is `Failed` |
 | `pageCount` | Number | Optional | Total number of pages extracted |
+| `isFavorite` | Boolean | Default `false` | Marked with a star by the user |
+| `lastAccessedAt` | Date | Default `null` | When the user last opened the file or asked about it |
 | `createdAt` | Date | Default `Date.now` | Upload timestamp |
 | `updatedAt` | Date | Default `Date.now` | Last status update timestamp |
 
@@ -208,6 +210,28 @@ Stores individual turns within a chat session.
 
 **Indexes:**
 - Index on `{ sessionId: 1, createdAt: 1 }` (for rapid chronological message loading).
+- Index on `{ userId: 1, role: 1, createdAt: -1 }` (for questions per day on the dashboard).
+
+---
+
+### 4.6 `Notifications` Collection
+Messages shown in the bell menu until the user removes them.
+
+| Field Name | Type | Constraints / Validation | Description |
+| :--- | :--- | :--- | :--- |
+| `_id` | ObjectId | Auto-generated Primary Key | Unique notification identifier |
+| `userId` | ObjectId | Required, ref: `'User'` | Recipient |
+| `type` | String | Required, enum: `['document_ready', 'document_failed', 'account', 'storage', 'update']` | Decides the icon |
+| `title`, `message` | String | Required, max 120 and 600 chars | Text shown |
+| `link` | String | Default `null` | Page of the app to open |
+| `readAt` | Date | Default `null` | `null` while unread |
+| `key` | String | Optional | App update it came from, so it is delivered only once |
+| `dismissed` | Boolean | Optional | App update the user removed |
+| `createdAt` | Date | Default `Date.now` | Creation timestamp |
+
+**Indexes:**
+- Compound index on `{ userId: 1, createdAt: -1 }`.
+- Unique index on `{ userId: 1, key: 1 }`, only for notifications with a `key`.
 
 ---
 

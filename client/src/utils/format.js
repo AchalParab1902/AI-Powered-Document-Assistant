@@ -27,6 +27,17 @@ export function formatDate(isoDate) {
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+// "just now", "5 minutes ago", "3 hours ago", then as formatDate
+export function formatTimeAgo(isoDate) {
+  const minutes = Math.floor((Date.now() - new Date(isoDate)) / 60_000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 12 * 60) return `${Math.floor(minutes / 60)} h ago`;
+  return formatDate(isoDate);
+}
+
+export const plural = (count, word) => `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`;
+
 // "Uploaded today", "Uploaded yesterday", or "Uploaded 3 Dec 2026"
 export function formatUploadDate(isoDate) {
   const label = formatDate(isoDate);

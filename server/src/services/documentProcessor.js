@@ -4,6 +4,7 @@ import AiServiceError from './ai/AiServiceError.js';
 import { chunkPages } from './chunkingService.js';
 import { getStoredFilePath } from './documentService.js';
 import { deleteChunks, embedAndStoreChunks } from './embeddingService.js';
+import { notifyDocumentFailed, notifyDocumentReady } from './notificationService.js';
 import { extractPdfText, PdfExtractionError } from './pdfService.js';
 
 // Uploads are processed in the background, outside the request, so the user
@@ -55,6 +56,7 @@ async function processDocument(documentId) {
     const { matchedCount } = await finish(documentId, { status: DOCUMENT_STATUS.READY, pageCount, errorMessage: null });
     // Deleted while being processed: leave no text or embeddings behind.
     if (matchedCount === 0 && !(await Document.exists({ _id: documentId }))) await deleteChunks(document);
+    if (matchedCount > 0) await notifyDocumentReady(document, pageCount);
   } catch (err) {
     await deleteChunks(document).catch((e) => console.error(`Could not remove chunks of document ${documentId}:`, e.message));
     if (err.code === 'ENOENT' && !(await Document.exists({ _id: documentId }))) return; // deleted mid-way
@@ -62,10 +64,9 @@ async function processDocument(documentId) {
     if (!(err instanceof PdfExtractionError || err instanceof AiServiceError)) {
       console.error(`Processing failed for document ${documentId}:`, err);
     }
-    await finish(documentId, {
-      status: DOCUMENT_STATUS.FAILED,
-      errorMessage: failureMessage(err),
-    });
+    const errorMessage = failureMessage(err);
+    const { matchedCount } = await finish(documentId, { status: DOCUMENT_STATUS.FAILED, errorMessage });
+    if (matchedCount > 0) await notifyDocumentFailed(document, errorMessage);
   }
 }
 

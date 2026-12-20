@@ -22,7 +22,7 @@ function TypingIndicator() {
   return (
     <div className="flex gap-3" role="status" aria-label="Assistant is responding">
       <AssistantAvatar />
-      <div className="px-4 py-3.5 rounded-2xl rounded-tl-md bg-white border border-ink-200/80 shadow-card flex items-center gap-1.5">
+      <div className="px-4 py-3.5 rounded-2xl rounded-tl-md bg-surface border border-ink-200/80 shadow-card flex items-center gap-1.5">
         {[0, 150, 300].map((delay) => (
           <span key={delay} className="w-1.5 h-1.5 rounded-full bg-ink-400 animate-bounce" style={{ animationDelay: `${delay}ms` }} />
         ))}
@@ -49,7 +49,7 @@ function EarlierConversations({ documentId }) {
   return (
     <div className="mt-8 text-left">
       <h3 className="text-xs font-semibold text-ink-500">Continue an earlier conversation</h3>
-      <ul className="mt-2 divide-y divide-ink-100 rounded-xl border border-ink-200/80 bg-white shadow-card">
+      <ul className="mt-2 divide-y divide-ink-100 rounded-xl border border-ink-200/80 bg-surface shadow-card">
         {sessions.map((s) => (
           <li key={s.id}>
             <Link to={sessionPath(s.id)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 transition hover:text-brand-700">
@@ -169,7 +169,7 @@ export default function ChatWindow({ documentId, sessionId, initial, onSaved, di
 
   return (
     <>
-      <div ref={scrollRef} className="flex-1 overflow-y-auto scroll-thin bg-gradient-to-b from-ink-50/60 to-white">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto scroll-thin bg-ink-50/60">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5" role="log" aria-label="Conversation">
           {hasMore && (
             <div className="text-center">
@@ -181,7 +181,7 @@ export default function ChatWindow({ documentId, sessionId, initial, onSaved, di
 
           {messages.length === 0 ? (
             <div className="py-6 sm:py-10 text-center">
-              <span className="mx-auto w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center shadow-brand">
+              <span className="mx-auto w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center shadow-brand">
                 <Sparkles className="w-5 h-5" aria-hidden="true" />
               </span>
               <h2 className="mt-4 text-lg font-semibold text-ink-900">Ask about this document</h2>
@@ -195,7 +195,7 @@ export default function ChatWindow({ documentId, sessionId, initial, onSaved, di
                       key={s}
                       type="button"
                       onClick={() => send(s)}
-                      className="px-4 py-3 rounded-xl border border-ink-200/80 bg-white text-sm text-ink-700 shadow-card transition hover:border-brand-300 hover:text-ink-900 hover:shadow-raised"
+                      className="px-4 py-3 rounded-xl border border-ink-200/80 bg-surface text-sm text-ink-700 shadow-card transition hover:border-brand-300 hover:text-ink-900 hover:shadow-raised"
                     >
                       {s}
                     </button>
@@ -219,7 +219,7 @@ export default function ChatWindow({ documentId, sessionId, initial, onSaved, di
         </div>
       </div>
 
-      <div className="border-t border-ink-100 bg-white px-4 sm:px-6 py-4">
+      <div className="border-t border-ink-100 bg-surface px-4 sm:px-6 py-4">
         {disabled && (
           <p className="max-w-3xl mx-auto mb-3 flex items-center gap-2 text-xs text-amber-700 bg-amber-50 ring-1 ring-inset ring-amber-200 rounded-lg px-3 py-2">
             <Info className="w-4 h-4 flex-shrink-0" aria-hidden="true" />

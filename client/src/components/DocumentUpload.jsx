@@ -5,8 +5,9 @@ import { MAX_UPLOAD_MB, uploadDocument, validatePdfFile } from '../api/documents
 import FormAlert from './FormAlert';
 
 // Drag-and-drop (or click-to-browse) area that uploads one PDF at a time.
-// Calls onUploaded(document) when the server has accepted the file.
-export default function DocumentUpload({ onUploaded, id }) {
+// Calls onUploaded(document) when the server has accepted the file, and
+// onBusyChange(true/false) when an upload starts and ends.
+export default function DocumentUpload({ onUploaded, onBusyChange, className = '' }) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
   const [progress, setProgress] = useState(null); // null when idle, 0-100 while uploading
@@ -34,12 +35,14 @@ export default function DocumentUpload({ onUploaded, id }) {
     setError('');
     setUploadingName(file.name);
     setProgress(0);
+    onBusyChange?.(true);
     try {
       const document = await uploadDocument(file, { onProgress: setProgress });
       onUploaded?.(document);
     } catch (err) {
       setError(getApiError(err).message);
     } finally {
+      onBusyChange?.(false);
       setProgress(null);
       setUploadingName('');
     }
@@ -58,7 +61,7 @@ export default function DocumentUpload({ onUploaded, id }) {
   }
 
   return (
-    <div id={id} className="card p-2 h-full flex flex-col gap-2 scroll-mt-24">
+    <div className={`flex flex-col gap-2 ${className}`}>
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -69,18 +72,18 @@ export default function DocumentUpload({ onUploaded, id }) {
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         disabled={isUploading}
-        className={`group relative flex-1 min-h-[220px] w-full rounded-xl border-2 border-dashed px-6 py-8 text-center transition-all duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/20 ${
+        className={`group relative flex-1 min-h-[200px] w-full rounded-xl border-2 border-dashed px-6 py-8 text-center transition-all duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/20 ${
           isDragging
             ? 'border-brand-500 bg-brand-50/70 scale-[0.995]'
-            : 'border-ink-200 bg-gradient-to-b from-ink-50/80 to-white hover:border-brand-400 hover:bg-brand-50/30'
+            : 'border-ink-200 bg-ink-50/60 hover:border-brand-400 hover:bg-brand-50/30'
         } ${isUploading ? 'cursor-wait' : 'cursor-pointer'}`}
       >
         <div className="pointer-events-none flex flex-col items-center justify-center h-full">
           <div
             className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-200 ${
               isDragging || isUploading
-                ? 'bg-brand-600 text-white shadow-brand'
-                : 'bg-white text-brand-600 shadow-raised ring-1 ring-ink-200/70 group-hover:-translate-y-0.5 group-hover:shadow-brand group-hover:bg-brand-600 group-hover:text-white'
+                ? 'bg-primary text-white shadow-brand'
+                : 'bg-surface text-brand-600 shadow-raised ring-1 ring-ink-200/70 group-hover:-translate-y-0.5 group-hover:shadow-brand group-hover:bg-primary group-hover:text-white'
             }`}
           >
             {isUploading ? <Loader2 className="w-6 h-6 animate-spin" /> : isDragging ? <FileUp className="w-6 h-6" /> : <UploadCloud className="w-6 h-6" />}
@@ -97,7 +100,7 @@ export default function DocumentUpload({ onUploaded, id }) {
                 aria-valuemin={0}
                 aria-valuemax={100}
               >
-                <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-600 transition-[width] duration-200" style={{ width: `${progress}%` }} />
+                <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${progress}%` }} />
               </div>
               <p className="mt-2 text-xs text-ink-500 tabular-nums">{progress}% uploaded</p>
             </div>

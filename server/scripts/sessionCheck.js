@@ -9,6 +9,7 @@ import { signToken } from '../src/services/authService.js';
 import { getStoredFilePath } from '../src/services/documentService.js';
 import { waitForIdle } from '../src/services/documentProcessor.js';
 import { titleFromQuestion } from '../src/services/sessionService.js';
+import { removeOrphanNotifications } from './lib/cleanUp.js';
 import { startFakeRagAi, waitUntilSearchable } from './lib/fakeRagAi.js';
 import { makeTestPdf } from './lib/makeTestPdf.js';
 
@@ -161,6 +162,7 @@ main()
       for (const d of await Document.find(owned)) fs.rmSync(getStoredFilePath(d.storedFileReference), { force: true });
       for (const model of [ChatMessage, ChatSession, DocumentChunk, Document]) await model.deleteMany(owned);
       await User.deleteMany({ _id: { $in: userIds } });
+      await removeOrphanNotifications();
       console.log(`Cleanup: removed ${userIds.length} test user(s) and their data`);
     } catch (err) {
       console.error(`Cleanup skipped: ${err.message}`);

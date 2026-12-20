@@ -8,7 +8,11 @@ Upload PDF documents and ask questions about them in plain language. Answers com
 - PDF upload with background processing and status
 - Answers with page citations, and a clear reply when the document does not contain the answer
 - One chat for questions about the document and about your account ("How many documents have I uploaded?")
-- Saved conversations that can be reopened and continued
+- Saved conversations that can be reopened, renamed and continued
+- One-click summary, study notes, quiz, key points, and a comparison of two documents
+- Dashboard with real usage numbers, charts, storage and recent activity
+- Document library with search, filters, favorites and a built-in PDF viewer; page citations open the cited page
+- Notifications, search across documents and conversations, light and dark theme, phone and tablet layouts
 
 ## How it works
 
@@ -74,7 +78,7 @@ Follow the [Deployment Guide](DOC/08-Deployment-Guide.md). One server runs the A
 ## Limits of version 1
 
 - Scanned PDFs (images without text) are not supported.
-- Answers are based on a few passages, so a summary of a long document is incomplete.
-- Each conversation is about one document.
+- Answers are based on a few passages, so questions about a whole document are only partly covered. Summaries and the other one-click actions read up to 40 passages, spread over the whole document; for longer documents the result says so.
+- Each conversation is about one document, or about the two that were compared.
 
 Document passages and questions are sent to the AI provider you choose to create embeddings and answers.
