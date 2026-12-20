@@ -33,8 +33,6 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState({ message: '', fieldErrors: {} });
 
-  const redirectTo = location.state?.from?.pathname || '/dashboard';
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -48,7 +46,8 @@ export default function RegisterPage() {
     setError({ message: '', fieldErrors: {} });
     try {
       await register(name, email, password);
-      navigate(redirectTo, { replace: true });
+      // Keeps the page the user wanted to open, if any, for after signing in.
+      navigate('/login', { replace: true, state: { from: location.state?.from, registeredEmail: email.trim() } });
     } catch (err) {
       setError(getApiError(err));
       setSubmitting(false);

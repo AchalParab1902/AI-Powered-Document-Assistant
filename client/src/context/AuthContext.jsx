@@ -54,13 +54,10 @@ export function AuthProvider({ children }) {
     [startSession],
   );
 
-  const register = useCallback(
-    async (name, email, password) => {
-      const { data } = await api.post('/auth/register', { name, email, password });
-      startSession(data.data);
-    },
-    [startSession],
-  );
+  // Does not sign in: the user does that on the sign-in page.
+  const register = useCallback(async (name, email, password) => {
+    await api.post('/auth/register', { name, email, password });
+  }, []);
 
   const value = useMemo(
     () => ({ user, status, isAuthenticated: status === 'authenticated', login, register, logout: clearSession }),
