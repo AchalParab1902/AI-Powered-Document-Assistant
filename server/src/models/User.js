@@ -22,6 +22,8 @@ const userSchema = new mongoose.Schema(
       // Never returned by queries unless asked for with .select('+passwordHash').
       select: false,
     },
+    // Part of every login token. Raising it ends all existing logins.
+    tokenVersion: { type: Number, default: 0 },
   },
   {
     timestamps: true,
@@ -32,6 +34,7 @@ const userSchema = new mongoose.Schema(
         ret.id = String(ret._id);
         delete ret._id;
         delete ret.passwordHash;
+        delete ret.tokenVersion;
         delete ret.__v;
         return ret;
       },

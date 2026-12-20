@@ -70,7 +70,7 @@ function repositoryChecks() {
 
   const assets = path.join(env.clientDist, 'assets');
   const bundle = fs.readdirSync(assets).filter((f) => /\.(js|css)$/.test(f)).map((f) => fs.readFileSync(path.join(assets, f), 'utf8')).join('\n');
-  const ownSecrets = [env.jwtSecret, env.mongodbUri, process.env.OPENAI_API_KEY, env.geminiApiKey].filter(Boolean);
+  const ownSecrets = [env.jwtSecret, env.mongodbUri, process.env.OPENAI_API_KEY, env.geminiApiKey, env.smtpPass, env.brevoApiKey].filter(Boolean);
   check('Frontend build: contains none of the server secrets', !ownSecrets.some((s) => bundle.includes(s)) && !secret.test(bundle) && !/OPENAI_API_KEY|GEMINI_API_KEY|JWT_SECRET|MONGODB_URI/.test(bundle));
 }
 
@@ -145,6 +145,8 @@ async function main() {
   // Access rules, for every private route
   const routes = [
     ['GET', '/api/auth/me'],
+    ['POST', '/api/auth/password/change', { currentPassword: 'x', newPassword: 'x' }],
+    ['POST', '/api/auth/password/change/confirm', { requestId: 'x', code: '000000' }],
     ['GET', '/api/ai/status'],
     ['POST', '/api/ai/test', { prompt: 'x' }],
     ['GET', '/api/documents'],

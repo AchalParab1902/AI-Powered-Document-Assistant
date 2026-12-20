@@ -8,6 +8,7 @@ import { LogoMark } from './ui/Logo';
 function pageTitle(pathname) {
   if (pathname.startsWith('/chat')) return 'Chat';
   if (pathname.startsWith('/history')) return 'History';
+  if (pathname.startsWith('/settings')) return 'Account settings';
   return 'Overview';
 }
 

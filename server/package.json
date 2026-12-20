@@ -11,6 +11,8 @@
     "test": "node scripts/runAllChecks.js",
     "db:check": "node scripts/dbCheck.js",
     "auth:check": "node scripts/authCheck.js",
+    "password:check": "node scripts/passwordCheck.js",
+    "email:ping": "node scripts/emailPing.js",
     "docs:check": "node scripts/docsCheck.js",
     "docs:reindex": "node scripts/reindexDocuments.js",
     "vector:index": "node scripts/vectorIndex.js",
@@ -40,6 +42,7 @@
     "mongoose": "^9.13.1",
     "morgan": "^1.12.1",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.8",
     "openai": "^7.77.0",
     "pdfjs-dist": "^6.5.438"
   },

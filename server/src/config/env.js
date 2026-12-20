@@ -50,7 +50,21 @@ const env = {
   aiMaxRetries: Number.isInteger(Number(process.env.AI_MAX_RETRIES)) && process.env.AI_MAX_RETRIES !== ''
     ? Number(process.env.AI_MAX_RETRIES)
     : 2,
+
+  // Email, for password codes. Optional: without it the app runs, but users
+  // cannot reset their password. Brevo is used if it has a key, otherwise SMTP.
+  smtpHost: process.env.SMTP_HOST || 'smtp.gmail.com',
+  smtpPort: Number(process.env.SMTP_PORT) || 465,
+  smtpUser: process.env.SMTP_USER?.trim() || '',
+  smtpPass: process.env.SMTP_PASS?.trim() || '',
+  brevoApiKey: process.env.BREVO_API_KEY?.trim() || '',
+  brevoBaseUrl: 'https://api.brevo.com/v3', // only changed by tests
+  emailFrom: process.env.EMAIL_FROM?.trim() || process.env.SMTP_USER?.trim() || '',
+  emailFromName: process.env.EMAIL_FROM_NAME?.trim() || 'DocuMind',
 };
+
+// Google shows app passwords in groups of four, but they contain no spaces.
+if (env.smtpHost === 'smtp.gmail.com') env.smtpPass = env.smtpPass.replaceAll(' ', '');
 
 env.maxUploadBytes = env.maxUploadMb * 1024 * 1024;
 

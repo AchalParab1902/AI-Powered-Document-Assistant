@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Lock, Mail } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Lock, Mail } from 'lucide-react';
 import useAuth from '../context/useAuth';
 import { getApiError } from '../api/client';
 import AuthFormField from '../components/AuthFormField';
@@ -12,7 +12,10 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [email, setEmail] = useState('');
+  // Set when the user has just created an account.
+  const registeredEmail = location.state?.registeredEmail;
+
+  const [email, setEmail] = useState(registeredEmail ?? '');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState({ message: '', fieldErrors: {} });
@@ -42,6 +45,12 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         <FormAlert message={error.message} />
+        {registeredEmail && !error.message && (
+          <p role="status" className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-sm text-emerald-800">
+            <CheckCircle2 className="w-[18px] h-[18px] mt-px flex-shrink-0 text-emerald-500" aria-hidden="true" />
+            Your account is ready. Sign in to continue.
+          </p>
+        )}
 
         <AuthFormField
           id="email"
@@ -50,7 +59,7 @@ export default function LoginPage() {
           type="email"
           autoComplete="email"
           required
-          autoFocus
+          autoFocus={!registeredEmail}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@company.com"
@@ -60,10 +69,16 @@ export default function LoginPage() {
         <AuthFormField
           id="password"
           label="Password"
+          labelAction={
+            <Link to="/forgot-password" state={{ email }} className="text-sm font-medium text-brand-600 hover:text-brand-700 transition">
+              Forgot password?
+            </Link>
+          }
           icon={Lock}
           type="password"
           autoComplete="current-password"
           required
+          autoFocus={Boolean(registeredEmail)}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Enter your password"

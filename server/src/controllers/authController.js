@@ -1,10 +1,8 @@
 import { User } from '../models/index.js';
 import ApiError from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
-import { validateLogin, validateRegistration } from '../utils/validators.js';
+import { normalizeEmail, validateLogin, validateRegistration } from '../utils/validators.js';
 import { hashPassword, signToken, verifyPassword } from '../services/authService.js';
-
-const normalizeEmail = (email) => email.trim().toLowerCase();
 
 // POST /api/auth/register
 export async function register(req, res) {
@@ -32,7 +30,7 @@ export async function register(req, res) {
   sendSuccess(res, {
     statusCode: 201,
     message: 'User registered successfully',
-    data: { user: user.toJSON(), token: signToken(user._id) },
+    data: { user: user.toJSON(), token: signToken(user._id, user.tokenVersion) },
   });
 }
 
@@ -54,7 +52,7 @@ export async function login(req, res) {
 
   sendSuccess(res, {
     message: 'Login successful',
-    data: { user: user.toJSON(), token: signToken(user._id) },
+    data: { user: user.toJSON(), token: signToken(user._id, user.tokenVersion) },
   });
 }
 

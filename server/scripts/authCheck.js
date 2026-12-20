@@ -78,7 +78,7 @@ async function main() {
 
   // Token contents
   const payload = jwt.decode(token);
-  check('Token: carries only userId, iat, exp', Object.keys(payload).sort().join() === 'exp,iat,userId' && payload.userId === user.id);
+  check('Token: carries only userId, version, iat, exp', Object.keys(payload).sort().join() === 'exp,iat,userId,v' && payload.userId === user.id);
 
   // /me
   r = await call('GET', '/auth/me', { token });

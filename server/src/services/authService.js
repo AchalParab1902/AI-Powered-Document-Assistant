@@ -18,8 +18,9 @@ export function verifyPassword(password, passwordHash) {
   return bcrypt.compare(password, passwordHash ?? DUMMY_HASH);
 }
 
-export function signToken(userId) {
-  return jwt.sign({ userId: String(userId) }, env.jwtSecret, {
+// version: the user's tokenVersion. The token stops working when that changes.
+export function signToken(userId, version = 0) {
+  return jwt.sign({ userId: String(userId), v: version }, env.jwtSecret, {
     expiresIn: env.jwtExpiresIn,
     algorithm: 'HS256',
   });

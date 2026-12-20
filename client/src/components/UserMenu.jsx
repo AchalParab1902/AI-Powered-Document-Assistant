@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, LayoutDashboard, LogOut, ShieldCheck } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, LogOut, Settings, ShieldCheck } from 'lucide-react';
 import useAuth from '../context/useAuth';
 import { initials } from '../utils/format';
 
@@ -75,6 +75,18 @@ export default function UserMenu() {
             >
               <LayoutDashboard className="w-4 h-4 text-ink-400" />
               Overview
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                navigate('/settings');
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-ink-700 hover:bg-ink-50 hover:text-ink-900 transition"
+            >
+              <Settings className="w-4 h-4 text-ink-400" />
+              Account settings
             </button>
             <div className="flex items-center gap-3 px-3 py-2.5 text-xs text-ink-500">
               <ShieldCheck className="w-4 h-4 text-emerald-500" />
