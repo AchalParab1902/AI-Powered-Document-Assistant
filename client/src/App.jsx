@@ -52,7 +52,7 @@ export default function App() {
                   <Route path="/history" element={<HistoryPage />} />
                   <Route path="/analytics" element={<AnalyticsPage />} />
                   <Route path="/help" element={<HelpPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/settings/:section?" element={<SettingsPage />} />
                 </Route>
               </Route>
 

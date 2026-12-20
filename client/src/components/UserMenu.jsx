@@ -31,16 +31,17 @@ export default function UserMenu() {
         aria-label={`Account menu of ${user.name}`}
         className="flex items-center gap-1.5 p-0.5 sm:pr-1.5 rounded-full hover:bg-ink-100 transition"
       >
-        <Avatar name={user.name} />
+        <Avatar />
         <ChevronDown className={`hidden sm:block w-4 h-4 text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {open && (
         <div className="absolute right-0 mt-2 w-72 bg-surface rounded-2xl border border-ink-200/80 shadow-overlay overflow-hidden animate-scale-in origin-top-right z-40">
           <div className="p-4 flex items-center gap-3 border-b border-ink-100">
-            <Avatar name={user.name} className="w-10 h-10 text-sm" />
+            <Avatar className="w-10 h-10 text-sm" />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-ink-900 truncate">{user.name}</p>
+              {user.username && <p className="text-xs text-ink-500 truncate">@{user.username}</p>}
               <p className="text-xs text-ink-500 truncate">{user.email}</p>
             </div>
           </div>

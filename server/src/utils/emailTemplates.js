@@ -8,7 +8,7 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0
 const paragraph = (text) => `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:#4d5470;">${escapeHtml(text)}</p>`;
 
 // preview: the grey text that inboxes show next to the subject.
-function layout({ title, preview, body }) {
+function layout({ title, preview, body, footer = `This is an automatic message about the security of your ${APP_NAME} account.` }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -26,7 +26,7 @@ function layout({ title, preview, body }) {
 <h1 style="margin:0 0 16px;font-size:22px;line-height:28px;color:#151827;">${title}</h1>
 ${body}
 </td></tr>
-<tr><td style="padding:20px 4px 0;font-size:12px;line-height:18px;color:#69718a;">This is an automatic message about the security of your ${APP_NAME} account.</td></tr>
+<tr><td style="padding:20px 4px 0;font-size:12px;line-height:18px;color:#69718a;">${footer}</td></tr>
 </table>
 </td></tr>
 </table>
@@ -34,17 +34,28 @@ ${body}
 </html>`;
 }
 
-// purpose: 'forgot' or 'change', see services/passwordService.js
+const CODE_TEXTS = {
+  forgot: {
+    title: 'Reset your password',
+    intro: `We received a request to reset your ${APP_NAME} password. Enter this code to continue:`,
+    warning: 'Never share this code. If you did not ask for it, ignore this email. Your password has not changed.',
+  },
+  change: {
+    title: 'Confirm your new password',
+    intro: `You asked to change your ${APP_NAME} password. Enter this code to confirm it:`,
+    warning: 'Never share this code. If you did not ask for it, someone knows your password: choose a new one with "Forgot password?" on the sign-in page.',
+  },
+  email: {
+    title: 'Confirm your new email address',
+    intro: `You asked to use this address for your ${APP_NAME} account. Enter this code to confirm it:`,
+    warning: 'Never share this code. If you did not ask for it, ignore this email. Nothing happens without the code.',
+  },
+};
+
+// purpose: a key of CODE_TEXTS, see passwordService.js and emailChangeService.js
 export function codeEmail({ name, code, minutes, purpose }) {
-  const forgot = purpose === 'forgot';
-  const title = forgot ? 'Reset your password' : 'Confirm your new password';
-  const intro = forgot
-    ? `We received a request to reset your ${APP_NAME} password. Enter this code to continue:`
-    : `You asked to change your ${APP_NAME} password. Enter this code to confirm it:`;
+  const { title, intro, warning } = CODE_TEXTS[purpose];
   const expires = `The code works once and expires in ${minutes} minutes.`;
-  const warning = forgot
-    ? 'Never share this code. If you did not ask for it, ignore this email. Your password has not changed.'
-    : 'Never share this code. If you did not ask for it, someone knows your password: choose a new one with "Forgot password?" on the sign-in page.';
   return {
     subject: `${title} - ${APP_NAME}`,
     text: `Hi ${name},\n\n${intro}\n\n    ${code}\n\n${expires}\n\n${warning}\n\n${APP_NAME}\n`,
@@ -60,15 +71,64 @@ ${paragraph(warning)}`,
   };
 }
 
-export function passwordChangedEmail({ name }) {
-  const title = 'Your password was changed';
-  const when = `${new Date().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC`;
-  const intro = `The password of your ${APP_NAME} account was changed on ${when}. Other devices were signed out.`;
-  const warning =
-    'If this was you, there is nothing to do. If not, choose a new password now with "Forgot password?" on the sign-in page, and check that nobody else can read your email.';
-  return {
-    subject: `${title} - ${APP_NAME}`,
-    text: `Hi ${name},\n\n${intro}\n\n${warning}\n\n${APP_NAME}\n`,
-    html: layout({ title, preview: 'If this was not you, act now.', body: [`Hi ${name},`, intro, warning].map(paragraph).join('\n') }),
-  };
-}
+// An email that consists only of paragraphs.
+const plainEmail = ({ name, title, preview, paragraphs, footer }) => ({
+  subject: `${title} - ${APP_NAME}`,
+  text: `${[`Hi ${name},`, ...paragraphs, footer, APP_NAME].filter(Boolean).join('\n\n')}\n`,
+  html: layout({ title, preview, footer, body: [`Hi ${name},`, ...paragraphs].map(paragraph).join('\n') }),
+});
+
+const now = () => `${new Date().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC`;
+const ACT_NOW = 'If this was not you, act now.';
+
+export const passwordChangedEmail = ({ name }) =>
+  plainEmail({
+    name,
+    title: 'Your password was changed',
+    preview: ACT_NOW,
+    paragraphs: [
+      `The password of your ${APP_NAME} account was changed on ${now()}. Other devices were signed out.`,
+      'If this was you, there is nothing to do. If not, choose a new password now with "Forgot password?" on the sign-in page, and check that nobody else can read your email.',
+    ],
+  });
+
+// Goes to the old address, which can no longer be used to reset the password.
+export const emailChangedEmail = ({ name }) =>
+  plainEmail({
+    name,
+    title: 'Your email address was changed',
+    preview: ACT_NOW,
+    paragraphs: [
+      `The email address of your ${APP_NAME} account was changed on ${now()}. You can no longer sign in with this one.`,
+      `If this was you, there is nothing to do. If not, someone knows your password. Contact the person who runs ${APP_NAME} right away, and change this password everywhere else you use it.`,
+    ],
+  });
+
+export const securityAlertsOffEmail = ({ name }) =>
+  plainEmail({
+    name,
+    title: 'Security alerts were turned off',
+    preview: ACT_NOW,
+    paragraphs: [
+      `The security alerts of your ${APP_NAME} account were turned off on ${now()}. You will no longer get an email when your password changes.`,
+      'If this was not you, choose a new password now with "Forgot password?" on the sign-in page.',
+    ],
+  });
+
+export const accountDeletedEmail = ({ name }) =>
+  plainEmail({
+    name,
+    title: 'Your account was deleted',
+    preview: 'Your documents and conversations are gone.',
+    paragraphs: [`Your ${APP_NAME} account was deleted on ${now()}, with all its documents and conversations. This cannot be undone.`],
+  });
+
+// A notification from the app, for users who also want them by email.
+export const noticeEmail = ({ name, title, message }) =>
+  plainEmail({
+    name,
+    title,
+    preview: 'Open the app to see more.',
+    paragraphs: [message],
+    footer: `You get this email because email notifications are on. You can turn them off in the settings of ${APP_NAME}.`,
+  });

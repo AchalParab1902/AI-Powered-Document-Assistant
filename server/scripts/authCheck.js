@@ -7,7 +7,7 @@ import app from '../src/app.js';
 import env from '../src/config/env.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { User } from '../src/models/index.js';
-import { removeOrphanNotifications } from './lib/cleanUp.js';
+import { removeOrphans } from './lib/cleanUp.js';
 
 let failures = 0;
 function check(label, passed, detail = '') {
@@ -79,7 +79,7 @@ async function main() {
 
   // Token contents
   const payload = jwt.decode(token);
-  check('Token: carries only userId, version, iat, exp', Object.keys(payload).sort().join() === 'exp,iat,userId,v' && payload.userId === user.id);
+  check('Token: carries only ids, version, iat, exp', Object.keys(payload).sort().join() === 'exp,iat,s,userId,v' && payload.userId === user.id);
 
   // /me
   r = await call('GET', '/auth/me', { token });
@@ -118,7 +118,7 @@ main()
   })
   .finally(async () => {
     const { deletedCount } = await User.deleteMany({ email: { $in: [email, `x${email}`] } });
-    await removeOrphanNotifications();
+    await removeOrphans();
     console.log(`Cleanup: removed ${deletedCount} leftover test user(s)`);
     server?.close();
     await disconnectDB();

@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { Info, MessageSquareText, Sparkles } from 'lucide-react';
 import { createSession, deleteSession, getMessages, listSessions, notifySessionsChanged, sendMessage, sessionPath } from '../../api/chat';
 import { getApiError } from '../../api/client';
-import useAuth from '../../context/useAuth';
-import { formatDate, initials } from '../../utils/format';
+import { formatDate } from '../../utils/format';
 import Button from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import ChatInputBox from './ChatInputBox';
@@ -70,7 +69,6 @@ function EarlierConversations({ documentId }) {
 // onSaved(session): called after each saved answer.
 // disabledReason: text explaining why chatting is unavailable, if it is.
 export default function ChatWindow({ documentId, sessionId, initial, onSaved, disabledReason = '' }) {
-  const { user } = useAuth();
   const toast = useToast();
   const [messages, setMessages] = useState(initial.messages);
   const [hasMore, setHasMore] = useState(initial.hasMore);
@@ -209,7 +207,6 @@ export default function ChatWindow({ documentId, sessionId, initial, onSaved, di
               <MessageBubble
                 key={m.id}
                 message={m}
-                userInitials={initials(user?.name)}
                 onRetry={() => retry(m)}
                 retryDisabled={thinking || disabled}
               />

@@ -2,7 +2,7 @@ import api, { tokenStorage } from './client';
 
 // Requests for a code return { requestId, expiresInSeconds, resendAfterSeconds }.
 // Turned into moments in time here, so countdowns survive a page refresh.
-function toCodeRequest({ requestId, expiresInSeconds, resendAfterSeconds }) {
+export function toCodeRequest({ requestId, expiresInSeconds, resendAfterSeconds }) {
   const now = Date.now();
   return { requestId, expiresAt: now + expiresInSeconds * 1000, resendAt: now + resendAfterSeconds * 1000 };
 }

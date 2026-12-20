@@ -45,6 +45,20 @@ export const uploadLimit = rateLimitPerUser({
   message: 'You have uploaded many files in a short time. Please try again later.',
 });
 
+// Also stops scripts from trying out which usernames are taken.
+export const profileLimit = rateLimitPerUser({
+  max: 30,
+  windowMs: 15 * MINUTE,
+  message: 'You have changed your profile many times in a short time. Please try again later.',
+});
+
+// Switches save themselves, so users make more of these requests.
+export const settingsLimit = rateLimitPerUser({
+  max: 100,
+  windowMs: 15 * MINUTE,
+  message: 'You have changed your settings many times in a short time. Please try again later.',
+});
+
 // Slows down password guessing. Only failed attempts count, so people who
 // share an address can keep signing in normally.
 export const loginLimit = createLimiter({
@@ -83,10 +97,17 @@ export const forgotPasswordLimits = [
 // Changing the password while signed in. Someone at an unlocked computer must
 // not be able to guess the current password.
 const userKey = (req) => String(req.user._id);
-export const changePasswordLimits = [
-  createLimiter({ limit: 10, windowMs: 15 * MINUTE, skipSuccessfulRequests: true, keyGenerator: userKey, message: 'Too many failed attempts. Please try again in 15 minutes.' }),
-  ...codeEmailLimits(userKey),
-];
+// One limit for all routes that ask for it, so they do not add up to more tries.
+export const currentPasswordLimit = createLimiter({
+  limit: 10,
+  windowMs: 15 * MINUTE,
+  skipSuccessfulRequests: true,
+  keyGenerator: userKey,
+  message: 'Too many failed attempts. Please try again in 15 minutes.',
+});
+export const changePasswordLimits = [currentPasswordLimit, ...codeEmailLimits(userKey)];
+// The new address may belong to someone else, so its codes are counted too.
+export const changeEmailLimits = [currentPasswordLimit, ...codeEmailLimits(userKey), ...codeEmailLimits(emailKey)];
 
 // Each code also allows only a few tries, see services/passwordService.js.
 export const codeCheckLimit = createLimiter({

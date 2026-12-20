@@ -28,13 +28,14 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// A 401 on a request that carried a token means the session is no longer
+// A 401 on a request that carried our current token means the session is no longer
 // valid (expired, or the account was removed). A 401 without a token,
 // such as a wrong password at login, is just an ordinary error.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && error.config?.headers?.Authorization) {
+    const sent = error.config?.headers?.Authorization;
+    if (error.response?.status === 401 && sent && sent === `Bearer ${tokenStorage.get()}`) {
       tokenStorage.clear();
       window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     }

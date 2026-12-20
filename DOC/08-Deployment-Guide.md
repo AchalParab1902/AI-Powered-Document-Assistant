@@ -72,7 +72,7 @@ The others are explained in [server/.env.example](../server/.env.example).
 
 ## Updates and problems
 
-- **Update:** merge to `main`, then choose **Manual Deploy** in Render. Automatic deployment is off on purpose.
+- **Update:** merge to `main`, then choose **Manual Deploy** in Render. Automatic deployment is off on purpose. If the update adds or changes a database index, first run `npm run db:check` with the production database name, as in the setup above. Without the index on `username`, two users could choose the same one.
 - **Undo:** choose **Rollback** on an earlier deployment in Render.
 - **A secret leaked:** create a new one at its source (OpenAI or Google, Atlas), update it in Render, then delete the old one. For `JWT_SECRET`, set a new random value.
 

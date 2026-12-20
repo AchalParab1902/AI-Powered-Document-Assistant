@@ -50,6 +50,25 @@ async function sendWithBrevo({ to, subject, text, html }) {
   if (!res.ok) throw new Error(`Brevo answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
 
+// For emails nobody is waiting for. sendEmail logs the reason if one fails.
+export function sendInBackground(message) {
+  if (getEmailProvider()) sendEmail(message).catch(() => {});
+}
+
+// For emails that a user can cause again and again: at most 10 an hour per
+// address, because addresses are not verified at sign-up. Kept in memory, like
+// the rate limits.
+const NOTICES_PER_HOUR = 10;
+const recentNotices = new Map(); // address -> times
+export function sendNotice(message) {
+  const since = Date.now() - 60 * 60_000;
+  for (const [address, times] of recentNotices) if (times.at(-1) < since) recentNotices.delete(address);
+  const times = (recentNotices.get(message.to) ?? []).filter((time) => time >= since);
+  if (times.length >= NOTICES_PER_HOUR) return;
+  recentNotices.set(message.to, [...times, Date.now()]);
+  sendInBackground(message);
+}
+
 // message: { to, subject, text, html }. Rejects with an error that is safe to
 // show to users. Logs the cause, but never the message: it may contain a code.
 export async function sendEmail(message) {

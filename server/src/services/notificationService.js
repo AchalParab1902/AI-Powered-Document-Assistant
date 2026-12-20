@@ -1,15 +1,27 @@
 import mongoose from 'mongoose';
 import APP_UPDATES from '../config/appUpdates.js';
-import { Notification } from '../models/index.js';
+import { Notification, User } from '../models/index.js';
 import ApiError from '../utils/ApiError.js';
+import { noticeEmail } from '../utils/emailTemplates.js';
+import { sendNotice } from './emailService.js';
 
 const shorten = (text, length) => (text.length > length ? `${text.slice(0, length - 1).toWellFormed()}…` : text);
 
-// Saves a notification. Never throws: a missing notification must not make the
+// Which setting of the user turns a type off. The others are always saved.
+const SETTING = { document_ready: 'documentReady', document_failed: 'documentFailed', account: 'security' };
+// Also sent by email if the user wants that. Emails about security are sent
+// where the change is made.
+const EMAILED = ['document_ready', 'document_failed', 'storage'];
+
+// Saves a notification, unless the user turned it off. Never throws: a missing notification must not make the
 // action it reports (an upload, a new account) fail.
 export async function notify(userId, { type, title, message, link = null }) {
   try {
-    await Notification.create({ userId, type, title, message: shorten(message, 600), link });
+    const user = await User.findById(userId);
+    if (!user || user.notifications[SETTING[type]] === false) return;
+    const text = shorten(message, 600);
+    await Notification.create({ userId, type, title, message: text, link });
+    if (user.notifications.email && EMAILED.includes(type)) sendNotice({ to: user.email, ...noticeEmail({ name: user.name, title, message: text }) });
   } catch (err) {
     console.error(`Could not save a ${type} notification:`, err.message);
   }
@@ -44,7 +56,15 @@ export const notifyPasswordChanged = (userId) =>
     type: 'account',
     title: 'Password changed',
     message: 'Your password was changed and all other devices were signed out. If this was not you, reset it right away.',
-    link: '/settings',
+    link: '/settings/security',
+  });
+
+export const notifyEmailChanged = (userId) =>
+  notify(userId, {
+    type: 'account',
+    title: 'Email address changed',
+    message: 'You now sign in with your new email address. Password codes are sent there too.',
+    link: '/settings/profile',
   });
 
 // Creates the app updates this user has not received yet.

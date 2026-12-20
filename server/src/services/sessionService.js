@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { ChatMessage, ChatSession, Document } from '../models/index.js';
+import { ChatMessage, ChatSession, Document, User } from '../models/index.js';
 import ApiError from '../utils/ApiError.js';
 import { askAgent } from './agentService.js';
 import { MAX_HISTORY_MESSAGES } from './chatService.js';
@@ -128,6 +128,8 @@ export async function saveNewConversation({ userId, documents, title, question, 
   });
   await mongoose.connection.transaction(async (tx) => {
     session.isNew = true; // the transaction may run again after a conflict
+    // The account was deleted while the answer was being written.
+    if (!(await User.exists({ _id: userId }).session(tx))) throw ApiError.unauthorized();
     await session.save({ session: tx });
     await saveExchange(tx, { sessionId: session._id, userId, question, answer });
   });

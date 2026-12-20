@@ -14,7 +14,7 @@ import { getStoredFilePath } from '../src/services/documentService.js';
 import { waitForIdle } from '../src/services/documentProcessor.js';
 import { buildQuestionPrompt, MAX_EXCERPTS, mergeResults, NOT_FOUND_REPLY, resolveCitations } from '../src/services/ragService.js';
 import { searchChunks } from '../src/services/vectorService.js';
-import { removeOrphanNotifications } from './lib/cleanUp.js';
+import { removeOrphans } from './lib/cleanUp.js';
 import { embed, startFakeRagAi, waitUntilSearchable } from './lib/fakeRagAi.js';
 import { makeTestPdf } from './lib/makeTestPdf.js';
 
@@ -156,7 +156,7 @@ main()
       await DocumentChunk.deleteMany({ userId: { $in: userIds } });
       const { deletedCount } = await Document.deleteMany({ userId: { $in: userIds } });
       await User.deleteMany({ _id: { $in: userIds } });
-      await removeOrphanNotifications();
+      await removeOrphans();
       console.log(`Cleanup: removed ${userIds.length} test user(s) and ${deletedCount} document(s)`);
     } catch (err) {
       console.error(`Cleanup skipped: ${err.message}`);

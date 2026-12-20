@@ -22,7 +22,7 @@ Charts are drawn as SVG in `components/dashboard/DailyChart.jsx`, without a char
 - `/documents`: All documents, with search, filter, sorting and pages. `/favorites` and `/recent` show the same list, filtered.
 - `/documents/:documentId`: Read a PDF. `?page=3` opens a page.
 - `/analytics`: Uploads, questions, storage and processing status over 7, 30 or 90 days.
-- `/settings`: Theme and password.
+- `/settings/:section`: `profile`, `appearance`, `security`, `notifications`, `usage`, `devices` or `danger` (delete the account). `/settings` opens the profile.
 - `/help`: Common questions, service status and keyboard shortcuts.
 - `/login`: User Authentication Sign-In.
 - `/register`: New Account Registration.

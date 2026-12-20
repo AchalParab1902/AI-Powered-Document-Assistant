@@ -1,4 +1,5 @@
 import { AlertCircle, Files, Info, RotateCcw, Sparkles } from 'lucide-react';
+import Avatar from '../ui/Avatar';
 import SourceCitations from './SourceCitations';
 
 // Says where an answer comes from when it has no pages to show. Older answers
@@ -20,7 +21,7 @@ export function AssistantAvatar() {
 
 // message: { role, content, failed?, truncated?, sourceReferences?, toolsUsed? }
 // Content is always rendered as plain text, never as HTML.
-export default function MessageBubble({ message, userInitials, onRetry, retryDisabled }) {
+export default function MessageBubble({ message, onRetry, retryDisabled }) {
   const isUser = message.role === 'user';
   const origin = originNote(message);
   return (
@@ -67,9 +68,7 @@ export default function MessageBubble({ message, userInitials, onRetry, retryDis
         {message.sourceReferences?.length > 0 && <SourceCitations sources={message.sourceReferences} />}
       </div>
       {isUser && (
-        <span className="w-8 h-8 rounded-full bg-ink-200 text-ink-700 flex items-center justify-center flex-shrink-0 text-[11px] font-semibold">
-          {userInitials}
-        </span>
+        <Avatar />
       )}
     </div>
   );

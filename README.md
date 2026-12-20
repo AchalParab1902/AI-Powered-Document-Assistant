@@ -5,6 +5,8 @@ Upload PDF documents and ask questions about them in plain language. Answers com
 ## Features
 
 - Accounts with secure sign-in; every user sees only their own documents and chats
+- Settings: profile with photo, theme, notifications, storage, signed-in devices, and deleting the account
+- New passwords and email addresses are confirmed with a code sent by email
 - PDF upload with background processing and status
 - Answers with page citations, and a clear reply when the document does not contain the answer
 - One chat for questions about the document and about your account ("How many documents have I uploaded?")

@@ -1,11 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Lock, Mail } from 'lucide-react';
 import useAuth from '../context/useAuth';
+import { signInNotice } from '../api/account';
 import { getApiError } from '../api/client';
 import AuthFormField from '../components/AuthFormField';
 import FormAlert from '../components/FormAlert';
 import Button from '../components/ui/Button';
+
+// Why the user is here, see leaveAccount() in api/account.js.
+const NOTICES = {
+  'account-deleted': 'Your account and all its data were deleted.',
+  'signed-out-everywhere': 'You were signed out on all devices.',
+};
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -14,6 +21,10 @@ export default function LoginPage() {
 
   // Set when the user has just created an account.
   const registeredEmail = location.state?.registeredEmail;
+
+  const [leftBecause] = useState(signInNotice.read);
+  useEffect(() => signInNotice.clear(), []);
+  const notice = registeredEmail ? 'Your account is ready. Sign in to continue.' : NOTICES[leftBecause];
 
   const [email, setEmail] = useState(registeredEmail ?? '');
   const [password, setPassword] = useState('');
@@ -45,10 +56,10 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         <FormAlert message={error.message} />
-        {registeredEmail && !error.message && (
+        {notice && !error.message && (
           <p role="status" className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-sm text-emerald-800">
             <CheckCircle2 className="w-[18px] h-[18px] mt-px flex-shrink-0 text-emerald-500" aria-hidden="true" />
-            Your account is ready. Sign in to continue.
+            {notice}
           </p>
         )}
 
