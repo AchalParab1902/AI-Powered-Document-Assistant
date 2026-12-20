@@ -10,11 +10,13 @@ import {
   ChatSession,
   ChatMessage,
   EMBEDDING_DIMENSIONS,
+  LoginSession,
   Notification,
   PasswordRequest,
+  ProfilePhoto,
 } from '../src/models/index.js';
 
-const models = [User, PasswordRequest, Document, DocumentChunk, ChatSession, ChatMessage, Notification];
+const models = [User, ProfilePhoto, LoginSession, PasswordRequest, Document, DocumentChunk, ChatSession, ChatMessage, Notification];
 let failures = 0;
 
 function check(label, passed, detail = '') {

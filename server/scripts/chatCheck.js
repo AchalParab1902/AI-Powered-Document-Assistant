@@ -1,4 +1,4 @@
-import { removeOrphanNotifications } from './lib/cleanUp.js';
+import { removeOrphans } from './lib/cleanUp.js';
 // Checks POST /api/chat/simple end to end against a fake OpenAI server, so it
 // needs no real key and costs nothing. Run with: npm run chat:check
 //
@@ -148,7 +148,7 @@ main()
   .finally(async () => {
     try {
       const { deletedCount } = await User.deleteMany({ email: { $in: emails } });
-      await removeOrphanNotifications();
+      await removeOrphans();
       console.log(`Cleanup: removed ${deletedCount} test user(s)`);
     } catch (err) {
       console.error(`Cleanup skipped: ${err.message}`);

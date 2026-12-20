@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import env from '../config/env.js';
-import { PasswordRequest, User } from '../models/index.js';
+import { LoginSession, PasswordRequest, User } from '../models/index.js';
 import ApiError from '../utils/ApiError.js';
 import { codeEmail, passwordChangedEmail } from '../utils/emailTemplates.js';
 import { hashPassword, verifyPassword } from './authService.js';
-import { sendEmail } from './emailService.js';
+import { sendEmail, sendInBackground } from './emailService.js';
 import { notifyPasswordChanged } from './notificationService.js';
 
 // Setting a new password, confirmed with a code sent by email.
@@ -22,9 +22,9 @@ const hashToken = (token) => crypto.createHash('sha256').update(token).digest('h
 // trying them all. This one also needs the server's secret.
 const hashCode = (requestId, code) => crypto.createHmac('sha256', env.jwtSecret).update(`password-code:${requestId}:${code}`).digest('hex');
 
-const unusable = (message) => new ApiError(400, message, { code: 'CODE_EXPIRED' });
+export const unusable = (message) => new ApiError(400, message, { code: 'CODE_EXPIRED' });
 
-async function createRequest(fields) {
+export async function createRequest(fields) {
   const requestId = randomToken();
   const code = String(crypto.randomInt(1_000_000)).padStart(6, '0');
   await PasswordRequest.create({ ...fields, requestId, codeHash: hashCode(requestId, code), expiresAt: expiry() });
@@ -33,7 +33,7 @@ async function createRequest(fields) {
 
 // Counts the attempt before looking at the code, so parallel guesses cannot
 // get more tries. Returns the request if the code is right, otherwise throws.
-async function checkCode(filter, code) {
+export async function checkCode(filter, code) {
   const request = await PasswordRequest.findOneAndUpdate(
     { ...filter, codeHash: { $ne: null }, attempts: { $lt: MAX_CODE_ATTEMPTS }, expiresAt: { $gt: new Date() } },
     { $inc: { attempts: 1 } },
@@ -49,19 +49,15 @@ async function checkCode(filter, code) {
   throw new ApiError(400, `That code is not correct. You have ${left} ${left === 1 ? 'try' : 'tries'} left.`, { code: 'INVALID_CODE', attemptsLeft: left });
 }
 
-// sendEmail has already logged the reason if it fails.
-function sendInBackground(message) {
-  sendEmail(message).catch(() => {});
-}
-
 // Saves the password, ends every login (see authMiddleware) and all open requests.
 async function setPassword(userId, passwordHash) {
   const user = await User.findByIdAndUpdate(userId, { $set: { passwordHash }, $inc: { tokenVersion: 1 } }, { returnDocument: 'after' });
   if (!user) throw unusable('This request can no longer be used. Please start again.');
+  await LoginSession.deleteMany({ userId });
   await PasswordRequest.deleteMany({ userId });
   await notifyPasswordChanged(userId);
   // The password is already changed, so a failed email must not look like an error.
-  sendInBackground({ to: user.email, ...passwordChangedEmail({ name: user.name }) });
+  if (user.notifications.security) sendInBackground({ to: user.email, ...passwordChangedEmail({ name: user.name }) });
   return user;
 }
 

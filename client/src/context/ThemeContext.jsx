@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 const KEY = 'docAssistant.theme'; // also read by public/theme.js
 const OPTIONS = ['light', 'dark', 'system'];
@@ -31,21 +31,16 @@ export function ThemeProvider({ children }) {
     document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
   }, [isDark]);
 
-  const value = useMemo(
-    () => ({
-      choice,
-      isDark,
-      setTheme(next) {
-        setChoice(next);
-        try {
-          localStorage.setItem(KEY, next);
-        } catch {
-          // Storage is blocked: the choice lasts until the page is closed.
-        }
-      },
-    }),
-    [choice, isDark],
-  );
+  const setTheme = useCallback((next) => {
+    setChoice(next);
+    try {
+      localStorage.setItem(KEY, next);
+    } catch {
+      // Storage is blocked: the choice lasts until the page is closed.
+    }
+  }, []);
+
+  const value = useMemo(() => ({ choice, isDark, setTheme }), [choice, isDark, setTheme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

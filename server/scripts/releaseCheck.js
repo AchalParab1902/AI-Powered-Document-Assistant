@@ -18,7 +18,7 @@ const { ChatMessage, ChatSession, Document, DocumentChunk, User } = await import
 const { getStoredFilePath } = await import('../src/services/documentService.js');
 const { waitForIdle } = await import('../src/services/documentProcessor.js');
 const { startFakeRagAi, waitUntilSearchable } = await import('./lib/fakeRagAi.js');
-const { removeOrphanNotifications } = await import('./lib/cleanUp.js');
+const { removeOrphans } = await import('./lib/cleanUp.js');
 const { makeTestPdf } = await import('./lib/makeTestPdf.js');
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -145,10 +145,23 @@ async function main() {
 
   // Access rules, for every private route
   const notificationId = (await call('GET', '/api/notifications', { token: alice })).data.notifications[0].id;
+  const loginId = (await call('GET', '/api/auth/sessions', { token: alice })).data.sessions[0].id;
   const routes = [
     ['GET', '/api/auth/me'],
     ['POST', '/api/auth/password/change', { currentPassword: 'x', newPassword: 'x' }],
     ['POST', '/api/auth/password/change/confirm', { requestId: 'x', code: '000000' }],
+    ['POST', '/api/auth/email/change', { email: 'x@example.com', currentPassword: 'x' }],
+    ['POST', '/api/auth/email/change/confirm', { requestId: 'x', code: '000000' }],
+    ['GET', '/api/auth/sessions'],
+    ['DELETE', `/api/auth/sessions/${loginId}`, undefined, 'owned'],
+    ['POST', '/api/auth/logout'],
+    ['POST', '/api/auth/logout-all'],
+    ['PATCH', '/api/profile', { name: 'x' }],
+    ['PATCH', '/api/profile/settings', { theme: 'dark' }],
+    ['POST', '/api/profile/delete', { password: 'x', confirmation: 'DELETE' }],
+    ['GET', '/api/profile/photo'],
+    ['PUT', '/api/profile/photo'],
+    ['DELETE', '/api/profile/photo'],
     ['GET', '/api/ai/status'],
     ['POST', '/api/ai/test', { prompt: 'x' }],
     ['GET', '/api/documents'],
@@ -238,7 +251,7 @@ main()
       for (const d of await Document.find(owned)) fs.rmSync(getStoredFilePath(d.storedFileReference), { force: true });
       for (const model of [ChatMessage, ChatSession, DocumentChunk, Document]) await model.deleteMany(owned);
       await User.deleteMany({ _id: { $in: userIds } });
-      await removeOrphanNotifications();
+      await removeOrphans();
       console.log(`Cleanup: removed ${userIds.length} test user(s) and their data`);
     } catch (err) {
       console.error(`Cleanup skipped: ${err.message}`);

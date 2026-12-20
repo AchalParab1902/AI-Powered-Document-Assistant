@@ -1,6 +1,6 @@
 import path from 'node:path';
 import env from '../config/env.js';
-import { Document, DOCUMENT_STATUS } from '../models/index.js';
+import { Document, DOCUMENT_STATUS, User } from '../models/index.js';
 import ApiError from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { parsePagination } from '../utils/pagination.js';
@@ -36,6 +36,12 @@ export async function uploadDocument(req, res) {
 
   // Removes the document again and answers 413 if the user's storage is full.
   await enforceStorageLimit(document);
+
+  // The account was deleted during the upload: leave nothing behind.
+  if (!(await User.exists({ _id: req.user._id }))) {
+    await deleteDocumentCompletely(document);
+    throw ApiError.unauthorized();
+  }
 
   // Extract text and create embeddings in the background; the status moves to Ready or Failed.
   enqueueDocument(document._id);

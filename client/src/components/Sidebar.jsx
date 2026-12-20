@@ -25,7 +25,7 @@ const SECTIONS = [
     label: 'Account',
     items: [
       { to: '/analytics', label: 'Usage & Analytics', icon: ChartColumn },
-      { to: '/settings', label: 'Settings', icon: Settings },
+      { to: '/settings', label: 'Settings', icon: Settings, match: (path) => path.startsWith('/settings') },
       { to: '/help', label: 'Help & Support', icon: LifeBuoy },
     ],
   },
@@ -94,11 +94,11 @@ function SidebarContent({ collapsed = false, onNavigate, headerButton }) {
           aria-label={collapsed ? 'Account settings' : undefined}
           className={`flex items-center gap-2.5 min-w-0 transition hover:bg-ink-100 ${collapsed ? 'p-1 rounded-full' : 'flex-1 p-1.5 rounded-lg'}`}
         >
-          <Avatar name={user?.name} />
+          <Avatar />
           {!collapsed && (
             <span className="min-w-0 leading-tight">
               <span className="block text-[13px] font-semibold text-ink-900 truncate">{user?.name}</span>
-              <span className="block mt-0.5 text-xs text-ink-500 truncate">{user?.email}</span>
+              <span className="block mt-0.5 text-xs text-ink-500 truncate">{user?.username ? `@${user.username}` : user?.email}</span>
             </span>
           )}
         </Link>

@@ -1,4 +1,4 @@
-import { removeOrphanNotifications } from './lib/cleanUp.js';
+import { removeOrphans } from './lib/cleanUp.js';
 // Checks the AI integration without a real OpenAI account or any cost.
 // Run with: npm run ai:check
 //
@@ -237,7 +237,7 @@ main()
     console.error = originalError;
     try {
       const { deletedCount } = await User.deleteMany({ email: { $in: emails } });
-      await removeOrphanNotifications();
+      await removeOrphans();
       console.log(`Cleanup: removed ${deletedCount} test user(s)`);
     } catch (err) {
       console.error(`Cleanup skipped: ${err.message}`);

@@ -19,8 +19,9 @@ export function verifyPassword(password, passwordHash) {
 }
 
 // version: the user's tokenVersion. The token stops working when that changes.
-export function signToken(userId, version = 0) {
-  return jwt.sign({ userId: String(userId), v: version }, env.jwtSecret, {
+// loginId: the LoginSession it belongs to. startLogin() creates both.
+export function signToken(userId, version = 0, loginId = undefined) {
+  return jwt.sign({ userId: String(userId), v: version, ...(loginId && { s: String(loginId) }) }, env.jwtSecret, {
     expiresIn: env.jwtExpiresIn,
     algorithm: 'HS256',
   });

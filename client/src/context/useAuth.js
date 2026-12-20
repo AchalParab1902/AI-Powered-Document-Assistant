@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { AuthContext } from './AuthContext';
 
-// const { user, isAuthenticated, login, register, logout } = useAuth();
+// const { user, setUser, photoUrl, isAuthenticated, login, register, logout } = useAuth();
 export default function useAuth() {
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth must be used inside <AuthProvider>');

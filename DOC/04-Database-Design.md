@@ -107,6 +107,10 @@ Stores user account credentials and profile metadata.
 | `_id` | ObjectId | Auto-generated Primary Key | Unique user identifier |
 | `name` | String | Required, trimmed, max 60 chars | User's full name |
 | `email` | String | Required, unique, lowercase, trimmed | User's unique login email |
+| `username` | String | Optional, unique, lowercase, 3 to 30 chars | Name chosen by the user |
+| `photoUpdatedAt` | Date | Default `null` | Last change of the profile photo, `null` without one |
+| `theme` | String | `light`, `dark`, `system` or `null` (not chosen) | Theme used on all devices |
+| `notifications` | Object | Booleans `documentReady`, `documentFailed`, `email`, `security` | What the user wants to be told about |
 | `passwordHash` | String | Required | Salted bcrypt hash of user's password |
 | `tokenVersion` | Number | Default `0` | Goes up with every password change, which ends older logins |
 | `createdAt` | Date | Default `Date.now` | Account creation timestamp |
@@ -114,6 +118,11 @@ Stores user account credentials and profile metadata.
 
 **Indexes:**
 - Unique index on `email`: `{ email: 1 }, { unique: true }`
+- Unique index on `username`, only for users who have one.
+
+The photo itself is in the `ProfilePhotos` collection: `_id` (the user's id), `data` (the image) and `contentType`.
+
+Each signed-in browser has a record in the `LoginSessions` collection: `userId`, `device`, `kind`, `lastActiveAt`, `createdAt` and `expiresAt`. The login token contains its id. Deleting the record signs the browser out.
 
 ---
 
@@ -296,3 +305,6 @@ When a user deletes a document:
 2. Delete the record from the `Documents` collection.
 3. Delete all associated chunks from `DocumentChunks` where `documentId` matches.
 4. Remove `documentId` from `relatedDocumentIds` in `ChatSessions`.
+
+### 6.3 Deleting an Account
+Everything with the user's `userId` is deleted, with the PDF files and the profile photo, and then the user record itself.

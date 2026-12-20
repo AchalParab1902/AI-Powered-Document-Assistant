@@ -1,8 +1,9 @@
 import ApiError from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
-import { normalizeEmail, validateChangePassword, validateCode, validateForgot, validateNewPassword } from '../utils/validators.js';
-import { signToken } from '../services/authService.js';
+import { normalizeEmail, validateChangeEmail, validateChangePassword, validateCode, validateForgot, validateNewPassword } from '../utils/validators.js';
+import { confirmEmailChange, startEmailChange } from '../services/emailChangeService.js';
 import { assertEmailConfigured } from '../services/emailService.js';
+import { startLogin } from '../services/loginService.js';
 import { confirmChange, finishForgot, startChange, startForgot, verifyForgotCode } from '../services/passwordService.js';
 
 function assertValid(errors) {
@@ -43,5 +44,20 @@ export async function requestPasswordChange(req, res) {
 export async function confirmPasswordChange(req, res) {
   assertValid(validateCode(req.body));
   const user = await confirmChange(req.user._id, req.body);
-  sendSuccess(res, { message: 'Password changed', data: { token: signToken(user._id, user.tokenVersion) } });
+  sendSuccess(res, { message: 'Password changed', data: { token: await startLogin(user, req.get('user-agent')) } });
+}
+
+// POST /api/auth/email/change  (protected)
+export async function requestEmailChange(req, res) {
+  assertValid(validateChangeEmail(req.body));
+  assertEmailConfigured();
+  const data = await startEmailChange(req.user._id, { email: normalizeEmail(req.body.email), currentPassword: req.body.currentPassword });
+  sendSuccess(res, { message: 'A code is on its way to the new address', data });
+}
+
+// POST /api/auth/email/change/confirm  (protected)
+export async function confirmNewEmail(req, res) {
+  assertValid(validateCode(req.body));
+  const user = await confirmEmailChange(req.user._id, req.body);
+  sendSuccess(res, { message: 'Email address changed', data: { user: user.toJSON() } });
 }

@@ -1,10 +1,11 @@
 import jwt from 'jsonwebtoken';
-import { User } from '../models/index.js';
+import { LoginSession, User } from '../models/index.js';
 import ApiError from '../utils/ApiError.js';
 import { verifyToken } from '../services/authService.js';
+import { touchLogin } from '../services/loginService.js';
 
 // Protects a route: requires "Authorization: Bearer <token>" and puts the
-// logged-in user on req.user. Use as: router.get('/x', protect, handler)
+// logged-in user on req.user and the id of the login on req.loginId. Use as: router.get('/x', protect, handler)
 export async function protect(req, res, next) {
   const header = req.headers.authorization ?? '';
   const [scheme, token] = header.split(' ');
@@ -23,8 +24,11 @@ export async function protect(req, res, next) {
     throw ApiError.unauthorized('Not authorized: invalid token');
   }
 
+  const [user, login] = await Promise.all([
+    User.findById(payload.userId),
+    payload.s ? LoginSession.findOne({ _id: payload.s, userId: payload.userId }) : null,
+  ]);
   // The account may have been deleted after the token was issued.
-  const user = await User.findById(payload.userId);
   if (!user) {
     throw ApiError.unauthorized('Not authorized: user no longer exists');
   }
@@ -34,6 +38,14 @@ export async function protect(req, res, next) {
     throw ApiError.unauthorized('Session expired, please log in again');
   }
 
+  // Signed out, here or from another device. Tokens from before the list of
+  // devices existed have no login; they end with the version above.
+  if (payload.s && !login) {
+    throw ApiError.unauthorized('Session expired, please log in again');
+  }
+  if (login) touchLogin(login);
+
   req.user = user;
+  req.loginId = payload.s ?? null;
   next();
 }

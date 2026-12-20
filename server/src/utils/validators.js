@@ -18,15 +18,39 @@ function passwordProblem(password) {
   return null;
 }
 
+// Returns what is wrong with a person's name, or null.
+function nameProblem(name) {
+  if (!isString(name) || name.trim().length === 0) return 'Name is required';
+  if (name.trim().length > 60) return 'Name cannot exceed 60 characters';
+  if (/\p{Cc}/u.test(name.trim())) return 'Name contains characters that are not allowed';
+  return null;
+}
+
+export const normalizeUsername = (username) => username.trim().toLowerCase();
+
+// Only the given fields are changed. An empty username removes it.
+export function validateProfile({ name, username } = {}) {
+  if (name === undefined && username === undefined) return { name: 'Nothing to change' };
+  const errors = {};
+  const problem = name === undefined ? null : nameProblem(name);
+  if (problem) errors.name = problem;
+  if (username !== undefined) {
+    const value = isString(username) ? normalizeUsername(username) : null;
+    if (value === null) errors.username = 'Username must be text';
+    else if (value && (value.length < 3 || value.length > 30)) errors.username = 'Username must be 3 to 30 characters';
+    else if (value && !/^[a-z0-9]+([._][a-z0-9]+)*$/.test(value)) {
+      errors.username = 'Use only letters, numbers, and single dots or underscores in between';
+    }
+  }
+  return errors;
+}
+
 // Returns an object of { field: message }; empty when everything is valid.
 export function validateRegistration({ name, email, password } = {}) {
   const errors = {};
 
-  if (!isString(name) || name.trim().length === 0) {
-    errors.name = 'Name is required';
-  } else if (name.trim().length > 60) {
-    errors.name = 'Name cannot exceed 60 characters';
-  }
+  const wrongName = nameProblem(name);
+  if (wrongName) errors.name = wrongName;
 
   if (!isString(email) || !EMAIL_PATTERN.test(email.trim())) {
     errors.email = 'Please provide a valid email address';
@@ -59,6 +83,36 @@ export function validateChangePassword({ currentPassword, newPassword } = {}) {
   if (!isString(currentPassword) || currentPassword.length === 0) errors.currentPassword = 'Current password is required';
   const problem = passwordProblem(newPassword);
   if (problem) errors.newPassword = problem;
+  return errors;
+}
+
+export function validateChangeEmail({ email, currentPassword } = {}) {
+  const errors = validateForgot({ email });
+  if (!isString(currentPassword) || currentPassword.length === 0) errors.currentPassword = 'Current password is required';
+  return errors;
+}
+
+// The word is a second confirmation, so one wrong click cannot delete an account.
+export const DELETE_WORD = 'DELETE';
+export function validateDeleteAccount({ password, confirmation } = {}) {
+  const errors = {};
+  if (!isString(password) || password.length === 0) errors.password = 'Current password is required';
+  if (confirmation !== DELETE_WORD) errors.confirmation = `Type ${DELETE_WORD} to confirm`;
+  return errors;
+}
+
+const THEMES = ['light', 'dark', 'system'];
+const NOTIFICATION_SETTINGS = ['documentReady', 'documentFailed', 'email', 'security'];
+
+export function validateSettings({ theme, notifications } = {}) {
+  if (theme === undefined && notifications === undefined) return { theme: 'Nothing to change' };
+  const errors = {};
+  if (theme !== undefined && !THEMES.includes(theme)) errors.theme = `theme must be one of ${THEMES.join(', ')}`;
+  if (notifications !== undefined) {
+    const entries = notifications && typeof notifications === 'object' ? Object.entries(notifications) : [];
+    const valid = entries.length > 0 && entries.every(([key, value]) => NOTIFICATION_SETTINGS.includes(key) && typeof value === 'boolean');
+    if (!valid) errors.notifications = `notifications may contain ${NOTIFICATION_SETTINGS.join(', ')}, each true or false`;
+  }
   return errors;
 }
 

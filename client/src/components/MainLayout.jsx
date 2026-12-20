@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { ChevronRight, CircleHelp, Loader2, Menu, Upload } from 'lucide-react';
 import { useWorkspace, WorkspaceProvider } from '../context/WorkspaceContext';
+import { SETTINGS_SECTIONS } from '../utils/settingsSections';
 import GlobalSearch from './GlobalSearch';
 import NotificationMenu from './NotificationMenu';
 import Sidebar from './Sidebar';
@@ -17,7 +18,6 @@ const TITLES = {
   '/chat': 'AI Assistant',
   '/history': 'Chat History',
   '/analytics': 'Usage & Analytics',
-  '/settings': 'Settings',
   '/help': 'Help & Support',
 };
 
@@ -25,6 +25,10 @@ const TITLES = {
 function breadcrumb(pathname) {
   if (pathname.startsWith('/documents/')) return { parent: { label: 'My Documents', to: '/documents' }, title: 'Document' };
   if (pathname.startsWith('/chat/')) return { parent: { label: 'AI Assistant', to: '/chat' }, title: 'Conversation' };
+  if (pathname.startsWith('/settings/')) {
+    const section = SETTINGS_SECTIONS.find(({ id }) => pathname === `/settings/${id}`);
+    return { parent: { label: 'Settings', to: '/settings' }, title: section?.label ?? 'Settings' };
+  }
   return { title: TITLES[pathname] ?? 'Dashboard' };
 }
 
@@ -107,8 +111,9 @@ export default function MainLayout() {
         <TopBar onOpenNav={() => setMobileNavOpen(true)} />
 
         {/* key restarts the entrance animation on every page change. Conversations
-            share one: a new chat changes its address when it is saved. */}
-        <main key={pathname.startsWith('/chat/') ? '/chat/' : pathname} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 animate-fade-in">
+            share one: a new chat changes its address when it is saved. So do
+            the settings, to keep their menu in place. */}
+        <main key={['/chat/', '/settings'].find((path) => pathname.startsWith(path)) ?? pathname} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 animate-fade-in">
           <Suspense
             fallback={
               <div className="flex justify-center py-32 text-ink-400" role="status">

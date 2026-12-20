@@ -12,6 +12,8 @@
     "db:check": "node scripts/dbCheck.js",
     "auth:check": "node scripts/authCheck.js",
     "password:check": "node scripts/passwordCheck.js",
+    "profile:check": "node scripts/profileCheck.js",
+    "account:check": "node scripts/accountCheck.js",
     "email:ping": "node scripts/emailPing.js",
     "docs:check": "node scripts/docsCheck.js",
     "docs:reindex": "node scripts/reindexDocuments.js",

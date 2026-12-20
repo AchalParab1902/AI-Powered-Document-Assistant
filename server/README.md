@@ -42,6 +42,8 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run db:check` | Ping Atlas, build indexes, test model validation, and save then delete a temporary user |
 | `npm run auth:check` | Run 21 end-to-end auth checks on a random port (temporary user, always deleted) |
 | `npm run password:check` | Run 47 checks on forgot and change password with a fake mail server: codes, limits, expiry, ended logins, emails, and that no answer reveals which emails are registered (temporary users, always deleted) |
+| `npm run profile:check` | Run 25 checks on name, username and profile photo: wrong input, taken usernames, file types, access and limits (temporary users, always deleted) |
+| `npm run account:check` | Run 50 checks on changing the email, settings, notification choices, signed-in devices and deleting an account, with a fake mail server (temporary users, always deleted) |
 | `npm run email:ping` | Send one real test email with the settings in `.env`, to yourself or with `-- you@example.com` to another address |
 | `npm run docs:check` | Run 55 end-to-end document checks: upload validation, ownership, pagination, stats, delete, text extraction, chunks, embeddings and resume after restart. Uses a fake OpenAI server (temporary users and files, always deleted) |
 | `npm run docs:reindex` | Create embeddings for documents that have none: uploaded before Phase 11, or failed because the AI service was unavailable. Uses the real AI provider. With `-- --all` it prepares every document again, which is needed after changing the provider or embedding model |
@@ -70,9 +72,15 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `POST` | `/api/auth/password/reset` | Public | `{ resetToken, password }` | `200` |
 | `POST` | `/api/auth/password/change` | Bearer token | `{ currentPassword, newPassword }` | `200` `{ requestId, expiresInSeconds, resendAfterSeconds }` |
 | `POST` | `/api/auth/password/change/confirm` | Bearer token | `{ requestId, code }` | `200` `{ token }` |
+| `POST` | `/api/auth/email/change` | Bearer token | `{ email, currentPassword }` | `200` `{ requestId, expiresInSeconds, resendAfterSeconds }` |
+| `POST` | `/api/auth/email/change/confirm` | Bearer token | `{ requestId, code }` | `200` `{ user }` |
+| `GET` | `/api/auth/sessions` | Bearer token | | `200` `{ sessions }` |
+| `DELETE` | `/api/auth/sessions/:id` | Bearer token | | `200`, signs that device out |
+| `POST` | `/api/auth/logout` | Bearer token | | `200`, ends this login |
+| `POST` | `/api/auth/logout-all` | Bearer token | | `200`, ends every login |
 
 - **Passwords:** hashed with bcrypt (`bcryptjs`, cost 12). They must be 8 characters to 72 bytes, since bcrypt ignores anything past 72 bytes.
-- **Tokens:** HS256 JWTs carrying only `{ userId, v }`, valid for `JWT_EXPIRES_IN`. `v` is the user's `tokenVersion`, which goes up with every password change, so all earlier tokens stop working.
+- **Tokens:** HS256 JWTs carrying only `{ userId, v, s }`, valid for `JWT_EXPIRES_IN`. `s` is the `LoginSession` of this browser; the token stops working when that record is deleted. `v` is the user's `tokenVersion`, which goes up with every password change, so all earlier tokens stop working.
 - **Login errors:** a wrong password and an unknown email return the same `401 Invalid email or password` and take the same time, so attackers can't use login to find out which emails are registered.
 - **Duplicate email:** returns `409`. Invalid input returns `400` with per-field messages in `error.details`.
 - **Protecting a route:** add the `protect` middleware from `middlewares/authMiddleware.js`. It sets `req.user` and rejects missing, tampered, expired or unsigned tokens, and tokens for deleted users, with `401`:
@@ -92,6 +100,30 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 - **Unknown emails** get the same answers as registered ones at every step, and the same limits.
 - **After a change** all other logins end and the user is told by email.
 - **Error codes:** `INVALID_CODE` (with `attemptsLeft`), `CODE_EXPIRED`, `RATE_LIMITED`, `EMAIL_NOT_CONFIGURED` (503), `EMAIL_FAILED` (502, only when signed in). A failed email after `forgot` is only visible in the server log, because an error would reveal that the account exists.
+
+### Profile
+
+| Method | Endpoint | Body | Success |
+|---|---|---|---|
+| `PATCH` | `/api/profile` | `{ name?, username? }` | `200` `{ user }` |
+| `GET` | `/api/profile/photo` | | `200`, the image |
+| `PUT` | `/api/profile/photo` | `multipart/form-data`, one image in field `photo` | `200` `{ user }` |
+| `DELETE` | `/api/profile/photo` | | `200` `{ user }` |
+
+- **Access:** all need a Bearer token and work only on the signed-in user. Email and password cannot be changed here.
+- **Username:** optional, 3 to 30 letters, numbers, dots and underscores, saved in lower case. A taken one returns `409`. An empty one removes it. It is only shown; users still sign in with their email.
+- **Photo:** JPG, PNG or WebP up to 500 KB, recognised by its content. The app first cuts it to a square of 400 pixels, which also removes hidden data such as the location. It is stored in MongoDB, so it survives a cleared disk.
+- **`photoUpdatedAt`** in the user is `null` without a photo, and changes with every new one.
+
+- **Settings:** `PATCH /api/profile/settings` with `{ theme?, notifications? }`. `theme` is `light`, `dark` or `system`. `notifications` may contain `documentReady`, `documentFailed`, `email` and `security`, each `true` or `false`.
+
+### Change email
+
+`services/emailChangeService.js` asks for the current password and sends a code to the new address, with the same rules as password codes. After the change, the old address gets a message, and open codes stop working.
+
+### Delete an account
+
+`POST /api/profile/delete` with `{ password, confirmation: "DELETE" }` removes the PDFs, documents, embeddings, conversations, notifications, photo, logins and the account (`services/accountService.js`). The account goes after the data, so the user can try again if a step fails.
 
 ### Email
 
@@ -115,7 +147,10 @@ Without email settings the server runs, and the password routes answer `503`.
 | Forgot password | 20 an hour | Address |
 | Emails with a code | 1 a minute and 5 an hour | Recipient |
 | Wrong codes | 30 in 15 minutes | Address |
-| Wrong current password when changing it | 10 in 15 minutes | User |
+| Wrong current password, all routes together | 10 in 15 minutes | User |
+| Profile changes and photo uploads | 30 in 15 minutes | User |
+| Settings changes | 100 in 15 minutes | User |
+| Emailed notifications | 10 an hour | Recipient |
 | Uploads | 30 an hour | User |
 | Chat messages, all routes together | 30 in 10 minutes | User |
 | AI test prompts | 20 in 10 minutes | User |
@@ -312,6 +347,7 @@ In the agent and in `/api/chat/simple` the model can ask the server for facts ab
 
 - **Numbers are counted on request** from the user's own records. Deleted documents and conversations are no longer included. `changePercent` compares with the period before and is `null` when that one was empty.
 - **Notifications** are saved when a document is ready or has failed, after sign-up and a password change, and when storage reaches 80% or is full. A failed notification never makes the action itself fail.
+- **Choices of the user** (`user.notifications`) are applied in `notify()`. `email` also sends document and storage notifications by email and is off by default. Without `security`, no alerts are sent about a changed password. Codes, and the message to the old address after an email change, are always sent.
 - **App updates:** add an entry to `config/appUpdates.js`. Everyone whose account is older gets it once.
 
 ## Folder structure
@@ -326,14 +362,16 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + geminiService and openaiService (ai/AiServiceError), passwordService, emailService, chatService, agentService, sessionService, toolService, ragService, vectorService, aiActionService, dashboardService, notificationService, storageService
+├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + geminiService and openaiService (ai/AiServiceError), loginService, passwordService, emailChangeService, profileService, accountService, emailService, chatService, agentService, sessionService, toolService, ragService, vectorService, aiActionService, dashboardService, notificationService, storageService
 ├── models/            # Mongoose schemas (import from models/index.js)
-├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit
+├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), photoMiddleware (uploadPhotoFile), rateLimit
 └── utils/             # ApiError, response helpers, input validators, pagination, aiTools (functions the AI may call), emailTemplates
 scripts/
 ├── dbCheck.js         # npm run db:check
 ├── authCheck.js       # npm run auth:check
 ├── passwordCheck.js   # npm run password:check (fake mail server)
+├── profileCheck.js    # npm run profile:check
+├── accountCheck.js    # npm run account:check (fake mail server)
 ├── emailPing.js       # npm run email:ping (real email)
 ├── docsCheck.js       # npm run docs:check
 ├── reindexDocuments.js # npm run docs:reindex
@@ -351,7 +389,7 @@ scripts/
 ├── releaseCheck.js    # npm run release:check
 ├── runAllChecks.js    # npm test
 ├── aiPing.js          # npm run ai:ping (real AI requests)
-└── lib/               # cleanUp.js: removes notifications of deleted test users; fakeMail.js: fake mail server; fakeEmbeddings.js: fake OpenAI embeddings; fakeRagAi.js: fake OpenAI for checks with real vector search; makeTestPdf.js: builds small test PDFs in memory
+└── lib/               # cleanUp.js: removes leftover records of deleted test users; fakeMail.js: fake mail server; fakeEmbeddings.js: fake OpenAI embeddings; fakeRagAi.js: fake OpenAI for checks with real vector search; makeTestPdf.js: builds small test PDFs in memory
 ```
 
 ## Data models
@@ -360,8 +398,10 @@ Defined in `src/models/`, following [DOC/04-Database-Design.md](../DOC/04-Databa
 
 | Model | Collection | Indexes | Notes |
 |---|---|---|---|
-| `User` | `users` | `email` (unique) | `passwordHash` is never returned unless asked for, and is removed from JSON. `tokenVersion` ends old logins |
-| `PasswordRequest` | `passwordrequests` | `requestId` (unique); `userId`; `resetTokenHash`; `expiresAt` (deletes expired ones) | One open request for a new password. Holds only hashes |
+| `User` | `users` | `email` (unique); `username` (unique among users who have one) | `passwordHash` is never returned unless asked for, and is removed from JSON. `tokenVersion` ends old logins |
+| `ProfilePhoto` | `profilephotos` | | `_id` is the id of the user, so each has at most one |
+| `LoginSession` | `loginsessions` | `userId`; `expiresAt` (deletes expired ones) | One signed-in browser |
+| `PasswordRequest` | `passwordrequests` | `requestId` (unique); `userId`; `resetTokenHash`; `expiresAt` (deletes expired ones) | One open request for a new password or email address. Holds only hashes of codes |
 | `Document` | `documents` | `userId, createdAt` | `status`: `Processing` → `Ready` / `Failed`; PDF only |
 | `DocumentChunk` | `documentchunks` | `documentId`; `userId, documentId` | `embedding` must have exactly 1536 numbers and is left out of normal queries |
 | `ChatSession` | `chatsessions` | `userId, updatedAt` | `relatedDocumentIds`: one document, or the two that were compared |
