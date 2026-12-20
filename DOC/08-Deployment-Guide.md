@@ -8,6 +8,7 @@ In production one Node.js server runs the API and serves the built frontend, so 
 - [ ] `npm test` in `server` passes. Run `npm run build` in `client` first.
 - [ ] **Do not use Gemini's free tier for other people's documents.** Google may use that content to improve its products, and all users share its small daily limit. Use a paid Gemini or OpenAI account.
 - [ ] **Set a monthly spending limit in your AI account.** Anyone can register in the app, and every user's uploads and questions are paid by your key.
+- [ ] Email works, or users cannot reset their password. Render's free plan [blocks SMTP](https://render.com/docs/free), so Gmail only works on a paid plan. Otherwise use [Brevo](https://www.brevo.com): create an API key and verify a sender address. With your own domain, emails are less likely to land in spam. Test with `npm run email:ping`.
 - [ ] You use a separate production database, so tests and real users never mix.
 
 ## 1. Prepare the database
@@ -31,6 +32,7 @@ Without the vector index, every question about a document fails.
 2. Enter the values it asks for:
    - `MONGODB_URI`: the connection string from your `server/.env`. A separate Atlas database user for production is better, so you can revoke it on its own.
    - `OPENAI_API_KEY`: a key made for production. For Gemini, first change this name to `GEMINI_API_KEY` in `render.yaml`.
+   - `BREVO_API_KEY` and `EMAIL_FROM`: for password emails, see above.
 3. Render generates `JWT_SECRET` itself. Changing it later signs everyone out.
 
 ## 3. Let Render reach the database
@@ -53,6 +55,7 @@ Atlas refuses unknown addresses, so the first deployment may fail with "MongoDB 
 | `MONGODB_DB_NAME` | `doc-assistant-prod` |
 | `JWT_SECRET` | Secret, random, at least 32 characters. The example value is refused |
 | `OPENAI_API_KEY` or `GEMINI_API_KEY` | Secret |
+| `BREVO_API_KEY`, `EMAIL_FROM` | Secret key and verified sender. On hosts that allow SMTP: `SMTP_USER` and `SMTP_PASS` |
 | `TRUST_PROXY` | Number of proxies in front of the server, usually `1` |
 | `PORT` | Set by the host |
 | `CLIENT_URL` | Only if the frontend runs on another address |
@@ -76,6 +79,7 @@ The others are explained in [server/.env.example](../server/.env.example).
 |---|---|
 | "MongoDB connection failed" | Address not allowed in Atlas, or wrong password in `MONGODB_URI` |
 | Uploads end as `Failed` | AI key missing, wrong, out of credit or over its daily limit. Restarts also interrupt uploads |
+| No password email arrives | Look for "Email could not be sent" in the logs. No such line: check the spam folder |
 | "Still being prepared for search" does not go away | Vector index missing, see step 1 |
 | "Too many failed sign-in attempts" for everyone | `TRUST_PROXY` too low, see step 4 |
 | Page not found instead of the app | The frontend was not built, or `NODE_ENV` is not `production` |

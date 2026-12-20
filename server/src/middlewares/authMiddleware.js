@@ -29,6 +29,11 @@ export async function protect(req, res, next) {
     throw ApiError.unauthorized('Not authorized: user no longer exists');
   }
 
+  // The password was changed since. Tokens from before this check have no version.
+  if ((payload.v ?? 0) !== (user.tokenVersion ?? 0)) {
+    throw ApiError.unauthorized('Session expired, please log in again');
+  }
+
   req.user = user;
   next();
 }

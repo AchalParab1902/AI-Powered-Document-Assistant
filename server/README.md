@@ -14,6 +14,7 @@ npm run vector:index   # creates the Atlas Vector Search index (first time only)
 npm run db:check       # checks the Atlas connection, indexes and models
 npm run auth:check     # checks register / login / me end to end
 npm run ai:ping        # optional: a few real requests to test your AI key
+npm run email:ping     # optional: sends a test email with your email settings
 npm run dev            # starts with nodemon on http://localhost:5000
 ```
 
@@ -40,6 +41,8 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run release:check` | Run 35 checks in production mode with a fake OpenAI server: a user's whole journey, the served frontend, security headers, access to every route, secrets in the repository, and rate limits (temporary users, always deleted) |
 | `npm run db:check` | Ping Atlas, build indexes, test model validation, and save then delete a temporary user |
 | `npm run auth:check` | Run 21 end-to-end auth checks on a random port (temporary user, always deleted) |
+| `npm run password:check` | Run 47 checks on forgot and change password with a fake mail server: codes, limits, expiry, ended logins, emails, and that no answer reveals which emails are registered (temporary users, always deleted) |
+| `npm run email:ping` | Send one real test email with the settings in `.env`, to yourself or with `-- you@example.com` to another address |
 | `npm run docs:check` | Run 55 end-to-end document checks: upload validation, ownership, pagination, stats, delete, text extraction, chunks, embeddings and resume after restart. Uses a fake OpenAI server (temporary users and files, always deleted) |
 | `npm run docs:reindex` | Create embeddings for documents that have none: uploaded before Phase 11, or failed because the AI service was unavailable. Uses the real AI provider. With `-- --all` it prepares every document again, which is needed after changing the provider or embedding model |
 | `npm run chunk:check` | Run 14 checks on how text is split into chunks. Needs no database or `.env` |
@@ -61,9 +64,14 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `POST` | `/api/auth/register` | Public | `{ name, email, password }` | `201` `{ user, token }` |
 | `POST` | `/api/auth/login` | Public | `{ email, password }` | `200` `{ user, token }` |
 | `GET` | `/api/auth/me` | Bearer token | | `200` `{ user }` |
+| `POST` | `/api/auth/password/forgot` | Public | `{ email }` | `200` `{ requestId, expiresInSeconds, resendAfterSeconds }` |
+| `POST` | `/api/auth/password/verify` | Public | `{ requestId, code }` | `200` `{ resetToken, expiresInSeconds }` |
+| `POST` | `/api/auth/password/reset` | Public | `{ resetToken, password }` | `200` |
+| `POST` | `/api/auth/password/change` | Bearer token | `{ currentPassword, newPassword }` | `200` `{ requestId, expiresInSeconds, resendAfterSeconds }` |
+| `POST` | `/api/auth/password/change/confirm` | Bearer token | `{ requestId, code }` | `200` `{ token }` |
 
 - **Passwords:** hashed with bcrypt (`bcryptjs`, cost 12). They must be 8 characters to 72 bytes, since bcrypt ignores anything past 72 bytes.
-- **Tokens:** HS256 JWTs carrying only `{ userId }`, valid for `JWT_EXPIRES_IN`.
+- **Tokens:** HS256 JWTs carrying only `{ userId, v }`, valid for `JWT_EXPIRES_IN`. `v` is the user's `tokenVersion`, which goes up with every password change, so all earlier tokens stop working.
 - **Login errors:** a wrong password and an unknown email return the same `401 Invalid email or password` and take the same time, so attackers can't use login to find out which emails are registered.
 - **Duplicate email:** returns `409`. Invalid input returns `400` with per-field messages in `error.details`.
 - **Protecting a route:** add the `protect` middleware from `middlewares/authMiddleware.js`. It sets `req.user` and rejects missing, tampered, expired or unsigned tokens, and tokens for deleted users, with `401`:
@@ -72,12 +80,41 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
   // then always scope queries: Document.find({ userId: req.user._id })
   ```
 
+### Forgot and change password
+
+`services/passwordService.js` confirms every new password with a 6-digit code sent by email.
+
+- **Forgot:** `forgot` sends the code, `verify` exchanges it for a reset token, `reset` sets the password. The user then signs in.
+- **Change:** `change` checks the current password and sends the code, `confirm` saves the new password and returns a new token, so this browser stays signed in.
+- **Codes** are valid for 10 minutes, work once and allow 5 tries. Only a keyed hash is stored, and MongoDB deletes expired requests.
+- **`requestId`** belongs to the browser that asked. Other people cannot use up the tries of a code they do not have the id of.
+- **Unknown emails** get the same answers as registered ones at every step, and the same limits.
+- **After a change** all other logins end and the user is told by email.
+- **Error codes:** `INVALID_CODE` (with `attemptsLeft`), `CODE_EXPIRED`, `RATE_LIMITED`, `EMAIL_NOT_CONFIGURED` (503), `EMAIL_FAILED` (502, only when signed in). A failed email after `forgot` is only visible in the server log, because an error would reveal that the account exists.
+
+### Email
+
+`services/emailService.js` sends through any SMTP server with `nodemailer`, or through Brevo's web API.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SMTP_USER`, `SMTP_PASS` | (none) | For Gmail: the address and an [app password](https://myaccount.google.com/apppasswords), which needs 2-Step Verification |
+| `SMTP_HOST`, `SMTP_PORT` | `smtp.gmail.com`, `465` | Other ports must support STARTTLS |
+| `BREVO_API_KEY` | (none) | Used instead of SMTP if set. Needs `EMAIL_FROM` |
+| `EMAIL_FROM`, `EMAIL_FROM_NAME` | `SMTP_USER`, `DocuMind` | The sender that users see |
+
+Without email settings the server runs, and the password routes answer `503`.
+
 ## Security
 
 | Limit | Allowance | Counted per |
 |---|---|---|
 | Failed sign-ins | 20 in 15 minutes | Address |
 | Registrations | 20 an hour | Address |
+| Forgot password | 20 an hour | Address |
+| Emails with a code | 1 a minute and 5 an hour | Recipient |
+| Wrong codes | 30 in 15 minutes | Address |
+| Wrong current password when changing it | 10 in 15 minutes | User |
 | Uploads | 30 an hour | User |
 | Chat messages, all routes together | 30 in 10 minutes | User |
 | AI test prompts | 20 in 10 minutes | User |
@@ -263,13 +300,15 @@ src/
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + geminiService and openaiService (ai/AiServiceError), chatService, agentService, sessionService, toolService, ragService, vectorService
+├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + geminiService and openaiService (ai/AiServiceError), passwordService, emailService, chatService, agentService, sessionService, toolService, ragService, vectorService
 ├── models/            # Mongoose schemas (import from models/index.js)
 ├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit
-└── utils/             # ApiError, response helpers, input validators, pagination, aiTools (functions the AI may call)
+└── utils/             # ApiError, response helpers, input validators, pagination, aiTools (functions the AI may call), emailTemplates
 scripts/
 ├── dbCheck.js         # npm run db:check
 ├── authCheck.js       # npm run auth:check
+├── passwordCheck.js   # npm run password:check (fake mail server)
+├── emailPing.js       # npm run email:ping (real email)
 ├── docsCheck.js       # npm run docs:check
 ├── reindexDocuments.js # npm run docs:reindex
 ├── chunkCheck.js      # npm run chunk:check
@@ -285,7 +324,7 @@ scripts/
 ├── releaseCheck.js    # npm run release:check
 ├── runAllChecks.js    # npm test
 ├── aiPing.js          # npm run ai:ping (real AI requests)
-└── lib/               # fakeEmbeddings.js: fake OpenAI embeddings; fakeRagAi.js: fake OpenAI for checks with real vector search; makeTestPdf.js: builds small test PDFs in memory
+└── lib/               # fakeMail.js: fake mail server; fakeEmbeddings.js: fake OpenAI embeddings; fakeRagAi.js: fake OpenAI for checks with real vector search; makeTestPdf.js: builds small test PDFs in memory
 ```
 
 ## Data models
@@ -294,7 +333,8 @@ Defined in `src/models/`, following [DOC/04-Database-Design.md](../DOC/04-Databa
 
 | Model | Collection | Indexes | Notes |
 |---|---|---|---|
-| `User` | `users` | `email` (unique) | `passwordHash` is never returned unless asked for, and is removed from JSON |
+| `User` | `users` | `email` (unique) | `passwordHash` is never returned unless asked for, and is removed from JSON. `tokenVersion` ends old logins |
+| `PasswordRequest` | `passwordrequests` | `requestId` (unique); `userId`; `resetTokenHash`; `expiresAt` (deletes expired ones) | One open request for a new password. Holds only hashes |
 | `Document` | `documents` | `userId, createdAt` | `status`: `Processing` → `Ready` / `Failed`; PDF only |
 | `DocumentChunk` | `documentchunks` | `documentId`; `userId, documentId` | `embedding` must have exactly 1536 numbers and is left out of normal queries |
 | `ChatSession` | `chatsessions` | `userId, updatedAt` | `relatedDocumentIds` is an array, though v1 uses one document |

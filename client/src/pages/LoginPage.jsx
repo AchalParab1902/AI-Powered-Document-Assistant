@@ -60,6 +60,11 @@ export default function LoginPage() {
         <AuthFormField
           id="password"
           label="Password"
+          labelAction={
+            <Link to="/forgot-password" state={{ email }} className="text-sm font-medium text-brand-600 hover:text-brand-700 transition">
+              Forgot password?
+            </Link>
+          }
           icon={Lock}
           type="password"
           autoComplete="current-password"

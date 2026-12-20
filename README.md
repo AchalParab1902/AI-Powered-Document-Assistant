@@ -21,6 +21,7 @@ Upload PDF documents and ask questions about them in plain language. Answers com
 | Frontend | React 19, Vite, Tailwind CSS |
 | Backend | Node.js, Express 5 |
 | Database and search | MongoDB Atlas with Vector Search |
+| Email | Nodemailer with Gmail or any SMTP server, or Brevo |
 | AI | Google Gemini (`gemini-3.5-flash-lite`, `gemini-embedding-001`) or OpenAI (`gpt-4o-mini`, `text-embedding-3-small`) |
 
 ## Run it locally
@@ -36,6 +37,7 @@ cd server
 npm install
 cp .env.example .env     # then fill in MONGODB_URI, JWT_SECRET and one AI key
 npm run ai:ping          # checks the AI key
+npm run email:ping       # checks the email settings (needed for password reset)
 npm run dev              # http://localhost:5000
 
 # Frontend, in a second terminal
@@ -53,7 +55,7 @@ cd client && npm run build
 cd ../server && npm test
 ```
 
-This runs all check scripts against your Atlas database with temporary users and fake AI servers, so it costs nothing. `npm run ai:ping` tests the real AI model.
+This runs all check scripts against your Atlas database with temporary users and fake AI and mail servers, so it costs nothing. `npm run ai:ping` tests the real AI model.
 
 ## Deploy it
 

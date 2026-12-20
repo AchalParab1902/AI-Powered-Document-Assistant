@@ -3,6 +3,7 @@ import env from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { resumePendingDocuments } from './services/documentProcessor.js';
 import { describeAi, isAiConfigured } from './services/aiService.js';
+import { getEmailProvider } from './services/emailService.js';
 import { ensureVectorIndex } from './services/vectorService.js';
 
 async function start() {
@@ -26,6 +27,13 @@ async function start() {
     console.log(`AI: ${ai.label}, model ${ai.model}`);
   } else {
     console.warn('AI: no API key is set, so AI features are switched off. See server/.env.example.');
+  }
+
+  const emailProvider = getEmailProvider();
+  if (emailProvider) {
+    console.log(`Email: ${emailProvider}`);
+  } else {
+    console.warn('Email: not set up, so users cannot reset their password. See server/.env.example.');
   }
 
   const server = app.listen(env.port, () => {

@@ -9,6 +9,15 @@ export const PASSWORD_MAX_BYTES = 72;
 
 const isString = (value) => typeof value === 'string';
 
+export const normalizeEmail = (email) => email.trim().toLowerCase();
+
+// Returns what is wrong with a new password, or null.
+function passwordProblem(password) {
+  if (!isString(password) || password.length < PASSWORD_MIN_LENGTH) return `Password must be at least ${PASSWORD_MIN_LENGTH} characters`;
+  if (Buffer.byteLength(password, 'utf8') > PASSWORD_MAX_BYTES) return `Password cannot exceed ${PASSWORD_MAX_BYTES} bytes`;
+  return null;
+}
+
 // Returns an object of { field: message }; empty when everything is valid.
 export function validateRegistration({ name, email, password } = {}) {
   const errors = {};
@@ -23,12 +32,33 @@ export function validateRegistration({ name, email, password } = {}) {
     errors.email = 'Please provide a valid email address';
   }
 
-  if (!isString(password) || password.length < PASSWORD_MIN_LENGTH) {
-    errors.password = `Password must be at least ${PASSWORD_MIN_LENGTH} characters`;
-  } else if (Buffer.byteLength(password, 'utf8') > PASSWORD_MAX_BYTES) {
-    errors.password = `Password cannot exceed ${PASSWORD_MAX_BYTES} bytes`;
-  }
+  const problem = passwordProblem(password);
+  if (problem) errors.password = problem;
 
+  return errors;
+}
+
+export function validateForgot({ email } = {}) {
+  const valid = isString(email) && email.length <= 254 && EMAIL_PATTERN.test(email.trim());
+  return valid ? {} : { email: 'Please provide a valid email address' };
+}
+
+export function validateCode({ requestId, code } = {}) {
+  if (!isString(requestId) || requestId.length === 0) return { requestId: 'Please request a new code' };
+  return isString(code) && /^\d{6}$/.test(code) ? {} : { code: 'Enter the 6-digit code from the email' };
+}
+
+export function validateNewPassword({ resetToken, password } = {}) {
+  if (!isString(resetToken) || resetToken.length === 0) return { resetToken: 'Please start again' };
+  const problem = passwordProblem(password);
+  return problem ? { password: problem } : {};
+}
+
+export function validateChangePassword({ currentPassword, newPassword } = {}) {
+  const errors = {};
+  if (!isString(currentPassword) || currentPassword.length === 0) errors.currentPassword = 'Current password is required';
+  const problem = passwordProblem(newPassword);
+  if (problem) errors.newPassword = problem;
   return errors;
 }
 

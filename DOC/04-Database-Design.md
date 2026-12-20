@@ -108,6 +108,7 @@ Stores user account credentials and profile metadata.
 | `name` | String | Required, trimmed, max 60 chars | User's full name |
 | `email` | String | Required, unique, lowercase, trimmed | User's unique login email |
 | `passwordHash` | String | Required | Salted bcrypt hash of user's password |
+| `tokenVersion` | Number | Default `0` | Goes up with every password change, which ends older logins |
 | `createdAt` | Date | Default `Date.now` | Account creation timestamp |
 | `updatedAt` | Date | Default `Date.now` | Profile last update timestamp |
 

@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import ApiError from '../utils/ApiError.js';
+import { normalizeEmail } from '../utils/validators.js';
+import { RESEND_SECONDS } from '../services/passwordService.js';
 
 // Counts are kept in memory: fine for one server process. Several processes
 // would need a shared store (e.g. Redis).
@@ -56,6 +59,41 @@ export const registerLimit = createLimiter({
   limit: 20,
   windowMs: 60 * MINUTE,
   message: 'Too many accounts were created from this network. Please try again later.',
+});
+
+// Emails with a code, per recipient: one a minute and five an hour, so nobody's
+// inbox can be flooded. Requests that fail send nothing and do not count.
+const codeEmailLimits = (keyGenerator) => [
+  createLimiter({ limit: 5, windowMs: 60 * MINUTE, skipFailedRequests: true, keyGenerator, message: 'You have requested several codes already. Please try again later.' }),
+  createLimiter({ limit: 1, windowMs: RESEND_SECONDS * 1000, skipFailedRequests: true, keyGenerator, message: 'A code was requested a moment ago. Please wait a minute before asking for another.' }),
+];
+
+// Counts every email address, with or without an account, so that the limit
+// does not reveal which are registered. Hashed to keep the keys short.
+const emailKey = (req) =>
+  createHash('sha256')
+    .update(typeof req.body?.email === 'string' ? normalizeEmail(req.body.email) : '')
+    .digest('hex');
+
+export const forgotPasswordLimits = [
+  createLimiter({ limit: 20, windowMs: 60 * MINUTE, message: 'Too many password requests from this network. Please try again later.' }),
+  ...codeEmailLimits(emailKey),
+];
+
+// Changing the password while signed in. Someone at an unlocked computer must
+// not be able to guess the current password.
+const userKey = (req) => String(req.user._id);
+export const changePasswordLimits = [
+  createLimiter({ limit: 10, windowMs: 15 * MINUTE, skipSuccessfulRequests: true, keyGenerator: userKey, message: 'Too many failed attempts. Please try again in 15 minutes.' }),
+  ...codeEmailLimits(userKey),
+];
+
+// Each code also allows only a few tries, see services/passwordService.js.
+export const codeCheckLimit = createLimiter({
+  limit: 30,
+  windowMs: 15 * MINUTE,
+  skipSuccessfulRequests: true,
+  message: 'Too many wrong codes. Please try again in 15 minutes.',
 });
 
 // A wide safety net for the whole API. A dashboard that is refreshing while a

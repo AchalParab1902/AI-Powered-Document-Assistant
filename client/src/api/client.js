@@ -42,12 +42,14 @@ api.interceptors.response.use(
   },
 );
 
-// Turns any request error into { message, fieldErrors } for display.
+// Turns any request error into { message, fieldErrors, code } for display.
+// code: the server's stable name for the problem, if it has one.
 export function getApiError(error) {
   if (error.response?.data) {
     return {
       message: error.response.data.message || 'Something went wrong',
       fieldErrors: error.response.data.error?.details || {},
+      code: error.response.data.error?.details?.code,
     };
   }
   if (error.code === 'ECONNABORTED') {
