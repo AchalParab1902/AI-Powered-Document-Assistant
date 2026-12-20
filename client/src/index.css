@@ -1,7 +1,11 @@
 @import "@fontsource-variable/inter";
 @import "tailwindcss";
 
-/* Design tokens. Use them as Tailwind classes: bg-brand-600, text-ink-900, font-sans, animate-fade-up ... */
+/* Design tokens. Use them as Tailwind classes: bg-surface, text-ink-900, font-sans, animate-fade-up ...
+   The dark theme below gives the same names other values, so components need no
+   dark: variants. Two rules keep that working: cards are bg-surface (not
+   bg-white), and solid buttons are bg-primary or bg-danger (not bg-brand-600),
+   because brand and red numbers from 600 up become light text colors. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
@@ -17,6 +21,17 @@
   --color-brand-800: #3c2ea4;
   --color-brand-900: #342b82;
   --color-brand-950: #1f194c;
+
+  /* Solid fills that carry white text, in both themes. */
+  --color-primary: #5543e6;
+  --color-primary-hover: #4835cb;
+  --color-primary-active: #3c2ea4;
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+
+  --color-surface: #ffffff; /* cards, menus, sidebar */
+  --color-night: #0b0d18; /* always dark: the panel beside the sign-in form */
+  --color-chart: #5543e6;
 
   /* Neutrals with a slight cool tint, for text, borders and surfaces. */
   --color-ink-50: #f7f8fa;
@@ -34,7 +49,7 @@
   --shadow-card: 0 1px 2px 0 rgb(21 24 39 / 0.04), 0 1px 3px 0 rgb(21 24 39 / 0.04);
   --shadow-raised: 0 4px 12px -2px rgb(21 24 39 / 0.08), 0 2px 4px -2px rgb(21 24 39 / 0.04);
   --shadow-overlay: 0 24px 48px -12px rgb(21 24 39 / 0.25);
-  --shadow-brand: 0 6px 20px -6px rgb(85 67 230 / 0.55);
+  --shadow-brand: 0 1px 2px 0 rgb(21 24 39 / 0.1), 0 4px 10px -4px rgb(85 67 230 / 0.35);
 
   --animate-fade-up: fade-up 0.35s cubic-bezier(0.21, 1, 0.36, 1) both;
   --animate-fade-in: fade-in 0.2s ease-out both;
@@ -75,6 +90,65 @@
   }
 }
 
+/* Set on <html> by public/theme.js and context/ThemeContext.jsx. */
+@layer theme {
+  [data-theme="dark"] {
+    color-scheme: dark;
+
+    --color-surface: #151823;
+    --color-chart: #7f80fa;
+    --color-primary: #5f55ec;
+    --color-primary-hover: #6f67f1;
+    --color-primary-active: #5446dd;
+
+    --color-brand-50: #1f2040;
+    --color-brand-100: #292a54;
+    --color-brand-200: #373972;
+    --color-brand-300: #4f51a0;
+    --color-brand-400: #7375e8;
+    --color-brand-500: #7f80fa;
+    --color-brand-600: #a0a2ff;
+    --color-brand-700: #b7b9ff;
+    --color-brand-800: #ccceff;
+    --color-brand-900: #e0e1ff;
+    --color-brand-950: #f0f1ff;
+
+    --color-ink-50: #0e1019;
+    --color-ink-100: #1f2331;
+    --color-ink-200: #2b3042;
+    --color-ink-300: #40465c;
+    --color-ink-400: #828aa0;
+    --color-ink-500: #9aa2b7;
+    --color-ink-600: #b4bbcc;
+    --color-ink-700: #ccd2df;
+    --color-ink-800: #e1e5ee;
+    --color-ink-900: #f2f4f9;
+    --color-ink-950: #ffffff;
+
+    --color-red-50: #2c171c;
+    --color-red-100: #421d24;
+    --color-red-200: #61262f;
+    --color-red-600: #f98080;
+    --color-red-700: #fca5a5;
+    --color-red-800: #fecaca;
+
+    --color-amber-50: #291f10;
+    --color-amber-100: #3b2c12;
+    --color-amber-200: #574017;
+    --color-amber-300: #8a6414;
+    --color-amber-600: #f5b63f;
+    --color-amber-700: #fbcb6b;
+    --color-amber-900: #fde9b8;
+
+    --color-emerald-50: #10271f;
+    --color-emerald-100: #143629;
+    --color-emerald-200: #1b4d3a;
+    --color-emerald-600: #3ecf95;
+    --color-emerald-700: #6ee0b1;
+    --color-emerald-800: #a7f0d0;
+  }
+}
+
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
@@ -103,11 +177,11 @@
 /* Small set of shared component classes, so every card and field looks the same. */
 @layer components {
   .card {
-    @apply bg-white border border-ink-200/80 rounded-2xl shadow-card;
+    @apply bg-surface border border-ink-200/80 rounded-2xl shadow-card;
   }
 
   .input {
-    @apply w-full h-11 px-3.5 bg-white border border-ink-200 rounded-xl text-sm text-ink-900 placeholder:text-ink-400
+    @apply w-full h-11 px-3.5 bg-surface border border-ink-200 rounded-xl text-sm text-ink-900 placeholder:text-ink-400
       shadow-[0_1px_2px_0_rgb(21_24_39/0.04)] transition
       hover:border-ink-300 focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
   }
@@ -120,6 +194,45 @@
     @apply rounded-md animate-shimmer;
     background-image: linear-gradient(90deg, var(--color-ink-100) 0%, var(--color-ink-200) 50%, var(--color-ink-100) 100%);
     background-size: 200% 100%;
+  }
+
+  /* pdf.js places invisible, selectable text on top of each page (DocumentViewerPage). */
+  .pdf-text {
+    --scale-round-x: 1px;
+    --scale-round-y: 1px;
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    line-height: 1;
+    text-align: initial;
+    text-size-adjust: none;
+    forced-color-adjust: none;
+    transform-origin: 0 0;
+  }
+  .pdf-text :is(span, br) {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+  }
+  .pdf-text > :not(.markedContent),
+  .pdf-text .markedContent span:not(.markedContent) {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+  .pdf-text .markedContent {
+    display: contents;
+  }
+  .pdf-text ::selection {
+    color: transparent;
+    background: rgb(85 67 230 / 0.28);
   }
 
   /* Thin scrollbars inside panels (sidebar, chat). */

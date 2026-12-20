@@ -54,6 +54,7 @@ Data goes into the `doc-assistant` database, or whatever `MONGODB_DB_NAME` is se
 | `npm run session:check` | Run 36 checks on saved conversations with real Atlas Vector Search and a fake OpenAI server: saving, reloading, pagination, user isolation and deletes (temporary users, always deleted) |
 | `npm run tools:check` | Run 27 checks on function calling with a fake OpenAI server: results, argument validation, user isolation and limits (temporary users, always deleted) |
 | `npm run agent:check` | Run 26 checks on the agent with real Atlas Vector Search and a fake OpenAI server: every route through it, citations, saving, user isolation and limits (temporary users, always deleted) |
+| `npm run dashboard:check` | Run 51 checks on the dashboard numbers, document search, favorites, rename and download, AI actions, notifications and the storage limit, with a fake OpenAI server (temporary users and files, always deleted) |
 | `npm run vector:index` | Create the Atlas Vector Search index if it is missing and wait until it is ready |
 | `npm run ai:ping` | Test your AI key with a few small requests to the real provider: a reply, an embedding, and whether the agent picks the right tool for five sample questions (free with Gemini's free tier, a fraction of a cent with OpenAI) |
 
@@ -132,14 +133,18 @@ All routes need a Bearer token and only ever see the logged-in user's own docume
 | Method | Endpoint | Body / query | Success |
 |---|---|---|---|
 | `POST` | `/api/documents/upload` | `multipart/form-data`, one PDF in field `file` | `201` `{ document }` with `status: "Processing"` |
-| `GET` | `/api/documents` | `?page=1&limit=20` (limit max 50), newest first | `200` `{ documents, pagination: { page, limit, total, totalPages } }` |
+| `GET` | `/api/documents` | `?page=1&limit=20` (limit max 50), `search`, `status`, `favorite=true`, `sort` (`newest`, `oldest`, `name`, `size`, `accessed`) | `200` `{ documents, pagination: { page, limit, total, totalPages } }` |
 | `GET` | `/api/documents/stats` | | `200` `{ total, totalSize, byStatus: { Processing, Ready, Failed } }` |
 | `GET` | `/api/documents/:id` | | `200` `{ document }` |
 | `GET` | `/api/documents/:id/status` | | `200` `{ id, status, errorMessage }` |
+| `GET` | `/api/documents/:id/file` | `?download=true` to save it instead of showing it | `200`, the PDF |
+| `PATCH` | `/api/documents/:id` | `{ originalName?, isFavorite? }` | `200` `{ document }` |
 | `DELETE` | `/api/documents/:id` | | `200`, removes the record, its chunks and embeddings, and the file |
 
 - **Validation:** the file must be sent as `application/pdf`, end in `.pdf`, and actually start with the PDF signature `%PDF-`. Anything else is `400`. Files over `MAX_UPLOAD_MB` (default 10) are `413`. Rejected files are never kept on disk.
 - **Storage:** files are saved in `UPLOAD_DIR` (default `server/uploads/`, git-ignored) under a random name. The user's file name is only stored in the database, and the server path is never sent to clients.
+- **Storage limit:** each user can store `STORAGE_LIMIT_MB` (default 200) in total. An upload that does not fit is removed and answered with `413` `STORAGE_LIMIT`.
+- **`lastAccessedAt`** is set when the file is opened or a question about it is answered. `sort=accessed` lists only documents that have one.
 - **Ownership:** another user's document, a deleted one and a malformed id all return the same `404`, so ids cannot be probed.
 
 ### Processing (text, chunks and embeddings)
@@ -213,15 +218,17 @@ Provider errors become clear messages with a code in `error.details.code`:
 |---|---|---|---|
 | `POST` | `/api/agent/chat` | `{ message, sessionId?, history? }` | `200` `{ role, content, toolsUsed, sourceReferences }`, and with `sessionId` also `{ session, userMessage, assistantMessage }` |
 | `POST` | `/api/chat/sessions` | `{ documentId, title? }` | `201` `{ session }` |
-| `GET` | `/api/chat/sessions` | `?page=1&limit=20&documentId=` (limit max 50) | `200` `{ sessions, pagination }`, most recently active first |
+| `GET` | `/api/chat/sessions` | `?page=1&limit=20&documentId=&search=` (limit max 50) | `200` `{ sessions, pagination }`, most recently active first, each with `lastMessage: { role, text }` |
 | `GET` | `/api/chat/sessions/:sessionId` | | `200` `{ session }` |
 | `GET` | `/api/chat/sessions/:sessionId/messages` | `?limit=50&before=<message id>` (limit max 100) | `200` `{ messages, hasMore }`, oldest first |
 | `POST` | `/api/chat/sessions/:sessionId/messages` | `{ content }` | `200` `{ session, userMessage, assistantMessage }` |
+| `PATCH` | `/api/chat/sessions/:sessionId` | `{ title }` | `200` `{ session }` |
+| `POST` | `/api/chat/actions` | `{ action, documentIds }` | `201` `{ session }`, a new conversation with the result |
 | `DELETE` | `/api/chat/sessions/:sessionId` | | `200`, removes the conversation and its messages |
 | `POST` | `/api/chat/documents/:documentId` | `{ message, history? }` | `200` `{ reply, sourceReferences, model, finishReason, usage }` |
 | `POST` | `/api/chat/simple` | `{ message, history? }` | `200` `{ reply, toolsUsed, model, finishReason, usage }` |
 
-All need a Bearer token. The four routes that call the AI together allow 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
+All need a Bearer token. The five routes that call the AI together allow 30 messages per user every 10 minutes (then `429`). Provider errors use the codes above.
 
 - **`/simple` is general chat** that can also look up which documents the user has (see Function calling). It gets no document content, and the system prompt tells it to say so rather than guess.
 - **`/agent/chat` is what the app uses**, always with a `sessionId`. `/sessions/:sessionId/messages` does the same with a different body.
@@ -240,19 +247,23 @@ All need a Bearer token. The four routes that call the AI together allow 30 mess
 | Both in one message | Uses both |
 | "Hello" | Answers directly |
 
-- **Search:** `searchDocument` only searches the document of the conversation. The model writes the search text, so follow-up questions work, and the user's own words are always searched too. It may search again with other words.
+- **Search:** `searchDocument` only searches the document of the conversation (both, after a comparison). The model writes the search text, so follow-up questions work, and the user's own words are always searched too. It may search again with other words.
 - **`toolsUsed`** is saved with each answer. The app labels an answer that used no tool as not being from the document.
 - **Without a `sessionId`** there is no document: only account and general questions are answered.
 - **Guardrails:** a fixed list of read-only tools, the limits described under Function calling, and no new round after 60 seconds.
 - **Not guaranteed:** the prompt tells the model to search whenever a question could be about the document, but the choice is the model's. Check it with `npm run ai:ping` after changing the model or the prompt.
 
+### AI actions
+
+`services/aiActionService.js` runs the one-click tasks: `summary`, `notes`, `quiz`, `key_points` (one document) and `compare` (two). It does not search. It reads up to 40 passages, spread evenly over the whole document or shared by the two, and makes one AI request. For a longer document the answer ends with a note that it is based on a selection. The result is saved as a conversation, so the user can ask more about it.
+
 ### Saved conversations
 
-`services/sessionService.js` stores conversations in `ChatSessions` and `ChatMessages`. Each one belongs to one user and one document.
+`services/sessionService.js` stores conversations in `ChatSessions` and `ChatMessages`. Each one belongs to one user and one document, or the two that were compared.
 
 - **Saving:** a question and its answer are saved together in a transaction, once the answer exists. A failed question leaves nothing behind. Earlier messages come from the database, not from the client.
 - **Title:** the first question, shortened to 60 characters, unless a title was given.
-- **Session shape:** `{ id, title, document, relatedDocumentIds, createdAt, updatedAt }`.
+- **Session shape:** `{ id, title, document, documents, relatedDocumentIds, createdAt, updatedAt }`. `document` is the first of `documents`.
 - **Deleted documents:** conversations about them are kept, including the passages they quote, with `document: null`. New questions return `409` `DOCUMENT_DELETED`.
 - **Ownership:** another user's conversation returns `404`, the same as a missing one.
 
@@ -289,6 +300,20 @@ In the agent and in `/api/chat/simple` the model can ask the server for facts ab
 
 **Limitation:** answers are based on a few passages, so questions about a whole long document, such as a full summary, are only partly covered.
 
+## Dashboard and notifications
+
+| Method | Endpoint | Query | Success |
+|---|---|---|---|
+| `GET` | `/api/dashboard` | `?days=30&timeZone=Europe/Berlin` (`days`: 7, 30 or 90) | `200` `{ days, timeZone, documents, questions, storage, sessions, series, activity }` |
+| `GET` | `/api/notifications` | `?page=1&limit=20` | `200` `{ notifications, unread, pagination }`, newest first |
+| `POST` | `/api/notifications/read-all` | | `200` |
+| `POST` | `/api/notifications/:id/read` | | `200` |
+| `DELETE` | `/api/notifications/:id` | | `200` |
+
+- **Numbers are counted on request** from the user's own records. Deleted documents and conversations are no longer included. `changePercent` compares with the period before and is `null` when that one was empty.
+- **Notifications** are saved when a document is ready or has failed, after sign-up and a password change, and when storage reaches 80% or is full. A failed notification never makes the action itself fail.
+- **App updates:** add an entry to `config/appUpdates.js`. Everyone whose account is older gets it once.
+
 ## Folder structure
 
 ```
@@ -297,10 +322,11 @@ src/
 ├── app.js             # Express app: middleware, routes, error handling
 ├── config/
 │   ├── env.js         # Reads environment variables in one place
+│   ├── appUpdates.js  # News delivered to every user as a notification
 │   └── db.js          # MongoDB connect/disconnect, connection state
 ├── routes/            # URL → controller mapping (mounted under /api)
 ├── controllers/       # Request handlers: read req, call services, send res
-├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + geminiService and openaiService (ai/AiServiceError), passwordService, emailService, chatService, agentService, sessionService, toolService, ragService, vectorService
+├── services/          # Business logic: authService, documentService, pdfService, chunkingService, embeddingService, documentProcessor, aiService + geminiService and openaiService (ai/AiServiceError), passwordService, emailService, chatService, agentService, sessionService, toolService, ragService, vectorService, aiActionService, dashboardService, notificationService, storageService
 ├── models/            # Mongoose schemas (import from models/index.js)
 ├── middlewares/       # notFound, errorHandler, authMiddleware (protect), uploadMiddleware (uploadPdf), rateLimit
 └── utils/             # ApiError, response helpers, input validators, pagination, aiTools (functions the AI may call), emailTemplates
@@ -320,11 +346,12 @@ scripts/
 ├── agentCheck.js      # npm run agent:check
 ├── toolsCheck.js      # npm run tools:check
 ├── sessionCheck.js    # npm run session:check
+├── dashboardCheck.js  # npm run dashboard:check
 ├── chatCheck.js       # npm run chat:check (fake OpenAI server)
 ├── releaseCheck.js    # npm run release:check
 ├── runAllChecks.js    # npm test
 ├── aiPing.js          # npm run ai:ping (real AI requests)
-└── lib/               # fakeMail.js: fake mail server; fakeEmbeddings.js: fake OpenAI embeddings; fakeRagAi.js: fake OpenAI for checks with real vector search; makeTestPdf.js: builds small test PDFs in memory
+└── lib/               # cleanUp.js: removes notifications of deleted test users; fakeMail.js: fake mail server; fakeEmbeddings.js: fake OpenAI embeddings; fakeRagAi.js: fake OpenAI for checks with real vector search; makeTestPdf.js: builds small test PDFs in memory
 ```
 
 ## Data models
@@ -337,10 +364,11 @@ Defined in `src/models/`, following [DOC/04-Database-Design.md](../DOC/04-Databa
 | `PasswordRequest` | `passwordrequests` | `requestId` (unique); `userId`; `resetTokenHash`; `expiresAt` (deletes expired ones) | One open request for a new password. Holds only hashes |
 | `Document` | `documents` | `userId, createdAt` | `status`: `Processing` → `Ready` / `Failed`; PDF only |
 | `DocumentChunk` | `documentchunks` | `documentId`; `userId, documentId` | `embedding` must have exactly 1536 numbers and is left out of normal queries |
-| `ChatSession` | `chatsessions` | `userId, updatedAt` | `relatedDocumentIds` is an array, though v1 uses one document |
-| `ChatMessage` | `chatmessages` | `sessionId, createdAt` | `role`: user / assistant / system; `sourceReferences` holds citations |
+| `ChatSession` | `chatsessions` | `userId, updatedAt` | `relatedDocumentIds`: one document, or the two that were compared |
+| `ChatMessage` | `chatmessages` | `sessionId, createdAt`; `userId, role, createdAt` | `role`: user / assistant / system; `sourceReferences` holds citations |
+| `Notification` | `notifications` | `userId, createdAt`; `userId, key` (unique, app updates only) | `type`: document_ready / document_failed / account / storage / update |
 
-Every query on documents, chunks, sessions or messages must include the owner's `userId`. The Atlas Vector Search index on `embedding` is created by `services/vectorService.js`.
+Every query on documents, chunks, sessions, messages or notifications must include the owner's `userId`. The Atlas Vector Search index on `embedding` is created by `services/vectorService.js`.
 
 ## Response format
 

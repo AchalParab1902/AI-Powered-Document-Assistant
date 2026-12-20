@@ -7,6 +7,7 @@ import app from '../src/app.js';
 import env from '../src/config/env.js';
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { User } from '../src/models/index.js';
+import { removeOrphanNotifications } from './lib/cleanUp.js';
 
 let failures = 0;
 function check(label, passed, detail = '') {
@@ -117,6 +118,7 @@ main()
   })
   .finally(async () => {
     const { deletedCount } = await User.deleteMany({ email: { $in: [email, `x${email}`] } });
+    await removeOrphanNotifications();
     console.log(`Cleanup: removed ${deletedCount} leftover test user(s)`);
     server?.close();
     await disconnectDB();

@@ -8,8 +8,9 @@ export const SESSIONS_CHANGED_EVENT = 'sessions:changed';
 export const notifySessionsChanged = () => window.dispatchEvent(new Event(SESSIONS_CHANGED_EVENT));
 
 // A session is one saved conversation:
-// { id, title, document, relatedDocumentIds, createdAt, updatedAt }
-// document is null once the PDF has been deleted.
+// { id, title, document, documents, lastMessage, createdAt, updatedAt }
+// documents has two items for a comparison. document is the first one, or null
+// once it has been deleted. lastMessage, only in lists, is { role, text } or null.
 export const sessionPath = (id) => `/chat/sessions/${id}`;
 
 export async function createSession(documentId) {
@@ -18,8 +19,8 @@ export async function createSession(documentId) {
 }
 
 // Most recently active first. Returns { sessions, pagination }.
-export async function listSessions({ page = 1, limit = 20, documentId } = {}) {
-  const { data } = await api.get('/chat/sessions', { params: { page, limit, documentId } });
+export async function listSessions({ page = 1, limit = 20, documentId, search } = {}) {
+  const { data } = await api.get('/chat/sessions', { params: { page, limit, documentId, search: search || undefined } });
   return data.data;
 }
 
@@ -43,6 +44,18 @@ export async function sendMessage(sessionId, content) {
   // longer than the default and let the server's clearer error message arrive.
   const { data } = await api.post('/agent/chat', { sessionId, message: content }, { timeout: 160_000 });
   return data.data;
+}
+
+// action: summary, notes, quiz, key_points or compare (which needs two ids).
+// The result is saved as a new conversation, which is returned.
+export async function runAiAction(action, documentIds) {
+  const { data } = await api.post('/chat/actions', { action, documentIds }, { timeout: 160_000 });
+  return data.data.session;
+}
+
+export async function renameSession(id, title) {
+  const { data } = await api.patch(`/chat/sessions/${id}`, { title });
+  return data.data.session;
 }
 
 export async function deleteSession(id) {

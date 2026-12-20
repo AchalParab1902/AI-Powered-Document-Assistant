@@ -53,6 +53,6 @@ export function searchChunks({ queryVector, userId, documentId, limit }) {
         limit,
       },
     },
-    { $project: { chunkText: 1, chunkIndex: 1, pageNumber: 1, score: { $meta: 'vectorSearchScore' } } },
+    { $project: { documentId: 1, chunkText: 1, chunkIndex: 1, pageNumber: 1, score: { $meta: 'vectorSearchScore' } } },
   ]);
 }

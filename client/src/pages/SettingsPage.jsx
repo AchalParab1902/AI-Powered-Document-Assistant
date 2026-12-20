@@ -5,11 +5,12 @@ import { confirmChange, requestChangeCode } from '../api/password';
 import AuthFormField from '../components/AuthFormField';
 import CodeForm from '../components/CodeForm';
 import FormAlert from '../components/FormAlert';
+import ThemePicker from '../components/ThemePicker';
 import NewPasswordFields from '../components/NewPasswordFields';
+import Avatar from '../components/ui/Avatar';
 import Button from '../components/ui/Button';
 import { useToast } from '../components/ui/Toast';
 import useAuth from '../context/useAuth';
-import { initials } from '../utils/format';
 import { confirmError, passwordError } from '../utils/password';
 
 const EMPTY = { current: '', password: '', confirmPassword: '' };
@@ -109,17 +110,27 @@ export default function SettingsPage() {
         <p className="mt-1 text-sm text-ink-500">Your details and how you sign in.</p>
       </div>
 
-      <section className="bg-white rounded-2xl border border-ink-200/80 shadow-card p-5 sm:p-6 flex items-center gap-4" aria-label="Your details">
-        <span className="w-12 h-12 flex-shrink-0 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center text-sm font-semibold">
-          {initials(user.name)}
-        </span>
+      <section className="bg-surface rounded-2xl border border-ink-200/80 shadow-card p-5 sm:p-6 flex items-center gap-4" aria-label="Your details">
+        <Avatar name={user.name} className="w-12 h-12 text-sm" />
         <div className="min-w-0">
           <p className="font-semibold text-ink-900 truncate">{user.name}</p>
           <p className="text-sm text-ink-500 truncate">{user.email}</p>
         </div>
       </section>
 
-      <section className="bg-white rounded-2xl border border-ink-200/80 shadow-card p-5 sm:p-6" aria-labelledby="change-password">
+      <section className="card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="appearance">
+        <div>
+          <h2 id="appearance" className="text-base font-semibold text-ink-900">
+            Appearance
+          </h2>
+          <p className="mt-1 text-sm text-ink-500">System follows the setting of your device. Saved in this browser.</p>
+        </div>
+        <div className="w-full sm:w-64 flex-shrink-0">
+          <ThemePicker />
+        </div>
+      </section>
+
+      <section className="bg-surface rounded-2xl border border-ink-200/80 shadow-card p-5 sm:p-6" aria-labelledby="change-password">
         <h2 id="change-password" className="text-base font-semibold text-ink-900">
           Change password
         </h2>

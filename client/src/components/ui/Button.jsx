@@ -3,12 +3,12 @@ import { Loader2 } from 'lucide-react';
 
 const VARIANTS = {
   primary:
-    'bg-brand-600 text-white shadow-brand hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-300 disabled:shadow-none',
+    'bg-primary text-white shadow-brand hover:bg-primary-hover active:bg-primary-active disabled:opacity-50 disabled:shadow-none',
   secondary:
-    'bg-white text-ink-800 border border-ink-200 shadow-card hover:bg-ink-50 hover:border-ink-300 active:bg-ink-100 disabled:text-ink-400',
+    'bg-surface text-ink-800 border border-ink-200 shadow-card hover:bg-ink-50 hover:border-ink-300 active:bg-ink-100 disabled:text-ink-400',
   ghost: 'text-ink-600 hover:text-ink-900 hover:bg-ink-100 active:bg-ink-200 disabled:text-ink-300',
   soft: 'bg-brand-50 text-brand-700 hover:bg-brand-100 active:bg-brand-200 disabled:bg-ink-100 disabled:text-ink-400',
-  danger: 'bg-red-600 text-white shadow-sm hover:bg-red-700 active:bg-red-800 disabled:bg-red-300',
+  danger: 'bg-danger text-white shadow-sm hover:bg-danger-hover active:bg-danger-hover disabled:opacity-50',
 };
 
 const SIZES = {

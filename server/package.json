@@ -20,6 +20,7 @@
     "session:check": "node scripts/sessionCheck.js",
     "tools:check": "node scripts/toolsCheck.js",
     "agent:check": "node scripts/agentCheck.js",
+    "dashboard:check": "node scripts/dashboardCheck.js",
     "release:check": "node scripts/releaseCheck.js",
     "chunk:check": "node scripts/chunkCheck.js",
     "pdf:check": "node scripts/pdfCheck.js",

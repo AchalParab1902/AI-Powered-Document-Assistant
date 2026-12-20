@@ -80,7 +80,7 @@ function CodeInput({ value, onChange, disabled, invalid }) {
             handleInput(0, e.clipboardData.getData('text'));
           }}
           onKeyDown={(e) => handleKeyDown(i, e)}
-          className={`h-14 w-full rounded-xl border bg-white text-center text-xl font-semibold text-ink-900 tabular-nums outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 disabled:bg-ink-50 disabled:text-ink-400 ${
+          className={`h-14 w-full rounded-xl border bg-surface text-center text-xl font-semibold text-ink-900 tabular-nums outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 disabled:bg-ink-50 disabled:text-ink-400 ${
             invalid ? 'border-red-400' : value[i] ? 'border-ink-300' : 'border-ink-200'
           }`}
         />

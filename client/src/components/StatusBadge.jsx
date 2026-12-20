@@ -1,10 +1,10 @@
 const STYLES = {
-  Ready: { dot: 'bg-emerald-500', className: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15', label: 'Ready' },
+  Ready: { dot: 'bg-emerald-500', className: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15', label: 'Completed' },
   Processing: { dot: 'bg-amber-500 animate-pulse', className: 'bg-amber-50 text-amber-700 ring-amber-600/20', label: 'Processing' },
   Failed: { dot: 'bg-red-500', className: 'bg-red-50 text-red-700 ring-red-600/15', label: 'Failed' },
 };
 
-// A document's processing status: Processing, Ready or Failed.
+// A document's processing status: Processing, Ready (shown as Completed) or Failed.
 export default function StatusBadge({ status, title }) {
   const style = STYLES[status] ?? STYLES.Processing;
   return (

@@ -1,162 +1,104 @@
 import { useCallback, useEffect, useState } from 'react';
+import { MessageSquareText, MessagesSquare, Plus, Search, SearchX } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, MessageSquareText, MessagesSquare, Trash2 } from 'lucide-react';
-import { deleteSession, listSessions, notifySessionsChanged, SESSIONS_CHANGED_EVENT, sessionPath } from '../api/chat';
-import { getApiError } from '../api/client';
+import { listSessions, SESSIONS_CHANGED_EVENT, sessionPath } from '../api/chat';
+import SessionMenu from '../components/chat/SessionMenu';
 import { DocumentListSkeleton } from '../components/DocumentList';
-import FormAlert from '../components/FormAlert';
 import Button from '../components/ui/Button';
-import Modal from '../components/ui/Modal';
-import { useToast } from '../components/ui/Toast';
-import { formatDate } from '../utils/format';
+import EmptyState from '../components/ui/EmptyState';
+import ErrorState from '../components/ui/ErrorState';
+import PageHeader from '../components/ui/PageHeader';
+import Pager from '../components/ui/Pager';
+import useDebounced from '../hooks/useDebounced';
+import useLoad from '../hooks/useLoad';
+import { formatTimeAgo } from '../utils/format';
 
 const PAGE_SIZE = 15;
+// Also fired when an answer that was still being written gets saved.
+const EVENTS = [SESSIONS_CHANGED_EVENT];
 
 export default function HistoryPage() {
-  const toast = useToast();
   const [page, setPage] = useState(1);
-  const [sessions, setSessions] = useState([]);
-  const [pagination, setPagination] = useState({ total: 0, totalPages: 0 });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [pendingDelete, setPendingDelete] = useState(null); // conversation awaiting confirmation
-  const [deleting, setDeleting] = useState(false);
+  const [text, setText] = useState('');
+  const search = useDebounced(text.trim());
+  const load = useCallback(() => listSessions({ page, limit: PAGE_SIZE, search }), [page, search]);
+  const { data, loading, error, reload } = useLoad(load, EVENTS);
+  const sessions = data?.sessions ?? [];
+  const { total, totalPages } = data?.pagination ?? { total: 0, totalPages: 0 };
 
-  const load = useCallback(async (pageToLoad) => {
-    setLoading(true);
-    try {
-      const result = await listSessions({ page: pageToLoad, limit: PAGE_SIZE });
-      // Deleting the last item on a later page leaves it empty: step back one page.
-      if (result.sessions.length === 0 && pageToLoad > 1) {
-        setPage(pageToLoad - 1);
-        return;
-      }
-      setSessions(result.sessions);
-      setPagination(result.pagination);
-      setError('');
-    } catch (err) {
-      setError(getApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  // Deleting the last item of a later page leaves it empty: step back one page.
   useEffect(() => {
-    const reload = () => load(page);
-    reload();
-    // Also when an answer that was still being written gets saved, or after a delete.
-    window.addEventListener(SESSIONS_CHANGED_EVENT, reload);
-    return () => window.removeEventListener(SESSIONS_CHANGED_EVENT, reload);
-  }, [page, load]);
-
-  async function confirmDelete() {
-    setDeleting(true);
-    try {
-      await deleteSession(pendingDelete.id);
-      notifySessionsChanged(); // reloads this list and the sidebar
-      toast.success('Conversation deleted');
-      setPendingDelete(null);
-    } catch (err) {
-      toast.error('Could not delete conversation', getApiError(err).message);
-    } finally {
-      setDeleting(false);
-    }
-  }
-
-  const { total, totalPages } = pagination;
+    if (!loading && data && sessions.length === 0 && page > 1) setPage(page - 1);
+  }, [loading, data, sessions.length, page]);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-[28px] font-semibold text-ink-900 tracking-tight">Chat history</h1>
-        <p className="mt-1.5 text-sm text-ink-500">Open a past conversation to read it again or continue it.</p>
-      </div>
-
-      <FormAlert message={error} />
+      <PageHeader title="Chat history" text="Open a past conversation to read it again or continue it.">
+        <Button to="/chat" icon={Plus}>
+          New chat
+        </Button>
+      </PageHeader>
 
       <section className="card overflow-hidden" aria-label="Conversations">
-        {loading && sessions.length === 0 ? (
-          <DocumentListSkeleton />
+        <div className="p-3 sm:p-4 border-b border-ink-100">
+          <div className="relative sm:max-w-xs">
+            <Search className="absolute left-3 top-2.5 w-4 h-4 text-ink-400" aria-hidden="true" />
+            <input
+              type="search"
+              className="input !h-9 !pl-9 !rounded-lg"
+              placeholder="Search by title"
+              aria-label="Search conversations by title"
+              maxLength={100}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
+        </div>
+
+        {error ? (
+          <ErrorState message={error} onRetry={() => reload()} retrying={loading} />
+        ) : !data ? (
+          <DocumentListSkeleton rows={6} />
         ) : sessions.length === 0 ? (
-          !error && (
-            <div className="px-6 py-16 text-center">
-              <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 ring-1 ring-brand-100 flex items-center justify-center">
-                <MessagesSquare className="w-6 h-6 text-brand-600" />
-              </div>
-              <h2 className="mt-4 text-[15px] font-semibold text-ink-900">No conversations yet</h2>
-              <p className="mt-1.5 text-sm text-ink-500 max-w-sm mx-auto">Ask a question about a document and the conversation is saved here.</p>
-              <Button to="/chat" icon={MessagesSquare} className="mt-6">
+          search ? (
+            <EmptyState icon={SearchX} title="No matching conversations" text="Try another word from the title." />
+          ) : (
+            <EmptyState icon={MessagesSquare} title="No conversations yet" text="Ask a question about a document and the conversation is saved here.">
+              <Button to="/chat" icon={MessagesSquare}>
                 Start a chat
               </Button>
-            </div>
+            </EmptyState>
           )
         ) : (
-          <ul className={`divide-y divide-ink-100 transition-opacity ${loading ? 'opacity-60' : ''}`}>
+          <ul className={`divide-y divide-ink-100 transition-opacity ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
             {sessions.map((s) => (
-              <li key={s.id} className="flex items-center gap-2 pr-3 sm:pr-4 transition-colors hover:bg-ink-50/70">
+              <li key={s.id} className="flex items-center gap-2 pr-3 transition-colors hover:bg-ink-50/70">
                 <Link to={sessionPath(s.id)} className="flex-1 min-w-0 flex items-center gap-3 pl-4 sm:pl-5 py-3.5">
-                  <span className="w-10 h-10 rounded-xl bg-brand-50 ring-1 ring-inset ring-brand-100 flex items-center justify-center flex-shrink-0">
+                  <span className="hidden sm:flex w-9 h-9 rounded-lg bg-brand-50 items-center justify-center flex-shrink-0">
                     <MessageSquareText className="w-4 h-4 text-brand-600" aria-hidden="true" />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-medium text-ink-900 truncate" title={s.title}>
-                      {s.title}
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="text-sm font-medium text-ink-900 truncate" title={s.title}>
+                        {s.title}
+                      </span>
+                      <span className="text-xs text-ink-500 whitespace-nowrap">{formatTimeAgo(s.updatedAt)}</span>
                     </span>
-                    <span className="block text-xs text-ink-500 truncate">{s.document?.originalName ?? 'Document deleted'}</span>
+                    <span className="mt-0.5 block text-[13px] text-ink-500 truncate">{s.lastMessage?.text ?? 'No messages yet'}</span>
+                    <span className="mt-0.5 block text-xs text-ink-400 truncate">{s.documents.map((d) => d.originalName).join(' and ') || 'Document deleted'}</span>
                   </span>
-                  <span className="text-xs text-ink-500 whitespace-nowrap">{formatDate(s.updatedAt)}</span>
                 </Link>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setPendingDelete(s)}
-                  className="hover:!text-red-600 hover:!bg-red-50"
-                  title="Delete conversation"
-                  aria-label={`Delete conversation ${s.title}`}
-                  icon={Trash2}
-                />
+                <SessionMenu session={s} />
               </li>
             ))}
           </ul>
         )}
 
-        {totalPages > 1 && (
-          <div className="px-5 py-3 border-t border-ink-100 flex items-center justify-between gap-3 text-sm text-ink-500">
-            <p className="tabular-nums">
-              Page {page} of {totalPages} · {total} conversations
-            </p>
-            <div className="flex items-center gap-2">
-              <Button variant="secondary" size="sm" icon={ChevronLeft} onClick={() => setPage((p) => p - 1)} disabled={page <= 1 || loading} aria-label="Previous page" />
-              <Button variant="secondary" size="sm" icon={ChevronRight} onClick={() => setPage((p) => p + 1)} disabled={page >= totalPages || loading} aria-label="Next page" />
-            </div>
-          </div>
-        )}
+        {!error && <Pager page={page} pageSize={PAGE_SIZE} total={total} totalPages={totalPages} onPage={setPage} disabled={loading} />}
       </section>
-
-      <Modal
-        open={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(null)}
-        busy={deleting}
-        tone="danger"
-        icon={Trash2}
-        title="Delete this conversation?"
-        description={
-          <>
-            <span className="font-medium text-ink-800 break-words">{pendingDelete?.title}</span> and all its messages will be permanently
-            removed. The document itself is kept.
-          </>
-        }
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setPendingDelete(null)} disabled={deleting}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={confirmDelete} loading={deleting} icon={Trash2}>
-              Delete conversation
-            </Button>
-          </>
-        }
-      />
     </div>
   );
 }

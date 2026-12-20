@@ -12,7 +12,7 @@ function originNote({ role, toolsUsed }) {
 
 export function AssistantAvatar() {
   return (
-    <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center flex-shrink-0 shadow-brand">
+    <span className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center flex-shrink-0 shadow-brand">
       <Sparkles className="w-4 h-4" aria-hidden="true" />
     </span>
   );
@@ -30,8 +30,8 @@ export default function MessageBubble({ message, userInitials, onRetry, retryDis
         <div
           className={`max-w-full px-4 py-3 text-[14px] leading-relaxed whitespace-pre-wrap break-words ${
             isUser
-              ? `bg-brand-600 text-white rounded-2xl rounded-br-md shadow-brand ${message.failed ? 'opacity-60' : ''}`
-              : 'bg-white text-ink-800 border border-ink-200/80 rounded-2xl rounded-tl-md shadow-card'
+              ? `bg-primary text-white rounded-2xl rounded-br-md shadow-brand ${message.failed ? 'opacity-60' : ''}`
+              : 'bg-surface text-ink-800 border border-ink-200/80 rounded-2xl rounded-tl-md shadow-card'
           }`}
         >
           {message.content}
@@ -67,7 +67,7 @@ export default function MessageBubble({ message, userInitials, onRetry, retryDis
         {message.sourceReferences?.length > 0 && <SourceCitations sources={message.sourceReferences} />}
       </div>
       {isUser && (
-        <span className="w-8 h-8 rounded-full bg-ink-900 text-white flex items-center justify-center flex-shrink-0 text-[11px] font-semibold">
+        <span className="w-8 h-8 rounded-full bg-ink-200 text-ink-700 flex items-center justify-center flex-shrink-0 text-[11px] font-semibold">
           {userInitials}
         </span>
       )}

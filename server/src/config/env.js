@@ -30,6 +30,8 @@ const env = {
   // Where uploaded PDFs are saved. Outside src/ and never served publicly.
   uploadDir: path.resolve(serverRoot, process.env.UPLOAD_DIR || 'uploads'),
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 10,
+  // How much each user may store in total.
+  storageLimitMb: Number(process.env.STORAGE_LIMIT_MB) || 200,
 
   // AI provider: 'openai' or 'gemini'. If not set, the one that has a key
   // (OpenAI if both do). Optional: without a key the app runs and AI routes
@@ -67,6 +69,7 @@ const env = {
 if (env.smtpHost === 'smtp.gmail.com') env.smtpPass = env.smtpPass.replaceAll(' ', '');
 
 env.maxUploadBytes = env.maxUploadMb * 1024 * 1024;
+env.storageLimitBytes = env.storageLimitMb * 1024 * 1024;
 
 env.isProduction = env.nodeEnv === 'production';
 

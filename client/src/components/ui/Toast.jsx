@@ -51,7 +51,7 @@ export function ToastProvider({ children }) {
             <div
               key={toast.id}
               role={toast.tone === 'error' ? 'alert' : 'status'}
-              className="pointer-events-auto flex items-start gap-3 p-4 bg-white rounded-xl border border-ink-200/80 shadow-overlay animate-toast-in"
+              className="pointer-events-auto flex items-start gap-3 p-4 bg-surface rounded-xl border border-ink-200/80 shadow-overlay animate-toast-in"
             >
               <Icon className={`w-5 h-5 flex-shrink-0 mt-px ${iconClass}`} aria-hidden="true" />
               <div className="flex-1 min-w-0">

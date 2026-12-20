@@ -1,3 +1,4 @@
+import { removeOrphanNotifications } from './lib/cleanUp.js';
 // Checks forgot password and change password end to end: real database, fake
 // mail server. Run with: npm run password:check
 import http from 'node:http';
@@ -209,6 +210,7 @@ main()
     console.error = realError;
     try {
       const { deletedCount } = await User.deleteMany({ email: { $in: names.map(address) } });
+      await removeOrphanNotifications();
       await PasswordRequest.deleteMany({ requestId: { $in: requestIds } });
       await PasswordRequest.deleteMany({ userId: { $ne: null, $nin: await User.distinct('_id') } });
       console.log(`Cleanup: removed ${deletedCount} test user(s)`);

@@ -67,9 +67,11 @@ const clean = (text) => text.replace(/<(?=\/?(excerpt|document|question))/gi, 'â
 
 export const cleanDocumentName = (name) => clean(name).replace(/["\r\n]/g, ' ');
 
-// items: [{ id: 'S1', excerpt }]
+// items: [{ id: 'S1', excerpt, documentName? }]. The name is for when excerpts
+// of several documents are mixed.
 export function formatExcerpts(items) {
-  return items.map(({ id, excerpt: e }) => `<excerpt id="${id}" page="${e.pageNumber}">\n${clean(e.chunkText)}\n</excerpt>`).join('\n');
+  const from = (name) => (name ? ` document="${cleanDocumentName(name)}"` : '');
+  return items.map(({ id, excerpt: e, documentName }) => `<excerpt id="${id}"${from(documentName)} page="${e.pageNumber}">\n${clean(e.chunkText)}\n</excerpt>`).join('\n');
 }
 
 export function buildQuestionPrompt(documentName, excerpts, question) {
